@@ -29,6 +29,8 @@ const NotificationItem: React.FC<NotificationItemProps> = ({ notification, onMar
         return typeStrings.new_expense(data?.userName || 'Nuevo Gasto');
       case 'added_to_property':
         return typeStrings.added_to_property(data?.propertyName || 'Propiedad');
+      case 'payment_reported':
+        return typeStrings.payment_reported(data?.userName || 'Usuario');
       default:
         return 'Notificación';
     }

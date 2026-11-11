@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext';
 import { saveSettings, type AppSettings } from '../services/settingsService';
+import { usePropertyContext } from '../context/PropertyContext';
 import { getPropertyById, updateAllowedEmails, updatePropertyAdmins } from '../services/propertyService';
 import { getAllUsers, type UserData } from '../services/userService';
 import { useAuth } from '../context/AuthContext';
@@ -13,6 +14,7 @@ const Settings = () => {
   const { user: currentUser } = useAuth();
   const { propertyId } = useParams();
   const { settings, refreshSettings } = useSettings();
+  const propertyCtx = usePropertyContext();
   const { strings, language, setLanguage } = useLanguage();
 
   const [formData, setFormData] = useState<AppSettings>(settings);
@@ -140,6 +142,7 @@ const Settings = () => {
       if (result.success) {
         setAllowedEmails(updatedEmails);
         setNewEmail("");
+        propertyCtx?.refresh();
         toast.success("Miembro agregado correctamente");
       } else {
         toast.error("Error al agregar miembro");
@@ -159,6 +162,7 @@ const Settings = () => {
       const result = await updateAllowedEmails(propertyId, updatedEmails);
       if (result.success) {
         setAllowedEmails(updatedEmails);
+        propertyCtx?.refresh();
         toast.success("Miembro eliminado");
       } else {
         toast.error("Error al eliminar miembro");
@@ -197,6 +201,7 @@ const Settings = () => {
       const result = await updatePropertyAdmins(propertyId, updatedAdmins);
       if (result.success) {
         setPropertyAdmins(updatedAdmins);
+        propertyCtx?.refresh();
         toast.success(isAdmin ? "Permiso de admin quitado" : "Usuario ahora es admin");
       } else {
         toast.error("Error al actualizar permisos");

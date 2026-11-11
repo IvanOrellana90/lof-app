@@ -45,6 +45,18 @@ export const strings = {
       sharedLabel: "Shared Expenses",
       bookingLabel: "Bookings",
     },
+    myAccounts: {
+      title: "My accounts",
+      empty: "You have no pending shares.",
+      viewAccount: "View account",
+      owedTotal: "You owe in total",
+      owedAcross: (n: number) => (n === 1 ? "across 1 property" : `across ${n} properties`),
+      allPaid: "You're all caught up",
+      allPaidDesc: "You have no pending shares.",
+      hasOverdue: "Includes overdue shares",
+      nextStay: "Next stay",
+      noNextStay: "No upcoming stays",
+    },
   },
   nav: {
     dashboard: "Dashboard",
@@ -55,7 +67,18 @@ export const strings = {
     community: "Community",
     profile: "My Profile",
     logout: "Log Out",
-    settings: "Settings"
+    settings: "Settings",
+    expensesShort: "Expenses",
+    account: "Account",
+    houseExpenses: "House expenses",
+    properties: "My Properties",
+    switchProperty: "Switch property",
+    allProperties: "All my properties",
+    more: "More",
+    adminSection: "Administration",
+    notificationsLabel: "Notifications",
+    userMenuLabel: "User menu",
+    mainNavLabel: "Main navigation"
   },
   profile: {
     title: "My Profile",
@@ -63,7 +86,9 @@ export const strings = {
     lblName: "Display Name",
     lblEmail: "Email Address",
     btnSave: "Save Changes",
-    successUpdate: "Profile updated successfully"
+    successUpdate: "Profile updated successfully",
+    language: "Language",
+    languageHint: "Applies immediately across the whole app."
   },
   home: {
     houseStatusTitle: "House Status",
@@ -74,7 +99,19 @@ export const strings = {
     btnPayments: "Payment Ledger",
     historySubtitle: "Review past payments",
     paymentsSubtitle: "Record property income and expenses.",
-    pricingTitle: "Current Rates"
+    pricingTitle: "Current Rates",
+    attentionTitle: "Needs your attention",
+    pendingRequests: (n: number) =>
+      n === 1 ? "1 booking request to approve" : `${n} booking requests to approve`,
+    reviewRequests: "Review",
+    myPendingBooking: (range: string) => `Your booking for ${range} is awaiting approval`,
+    viewBooking: "View booking",
+    viewAccount: "View account",
+    myDue: (amount: string, date: string) => `Your share this month: ${amount} · due ${date}`,
+    myDueNoDate: (amount: string) => `Your share this month: ${amount}`,
+    myOverdue: (amount: string) => `You have overdue shares totaling ${amount}`,
+    paymentsToConfirm: (n: number) =>
+      n === 1 ? "1 payment to confirm" : `${n} payments to confirm`
   },
   bankCard: {
     title: "Transfer Details",
@@ -82,6 +119,73 @@ export const strings = {
     accountTypeLabel: "Account Type",
     accountLabel: "Account Number",
     copiedMsg: "Copied!"
+  },
+  account: {
+    title: "My account",
+    subtitle: "What you owe this month and how to pay it.",
+    tabMine: "My account",
+    tabCollections: "Collections",
+    youOwe: "You owe",
+    dueOn: (date: string) => `Due ${date}`,
+    paidOn: (date: string) => `Paid ${date}`,
+    noStatement: "No share for this month yet",
+    noStatementDesc: "It's generated automatically from shared expenses and your stays. If something looks missing, ask the administrator.",
+    breakdown: "Breakdown",
+    sharedExpenses: "Shared expenses",
+    stays: "Stays",
+    total: "Total",
+    status: {
+      pending: "Pending",
+      reported: "To confirm",
+      paid: "Paid",
+      overdue: "Overdue"
+    },
+    howToPay: "How to pay",
+    copyAll: "Copy details",
+    copiedAll: "Details copied",
+    copyField: "Copy",
+    iPaid: "I've paid",
+    reportTitle: "Let us know you paid",
+    reportDesc: "The administrator will review your notice and confirm the payment.",
+    attachProof: "Proof of payment (optional)",
+    attachHint: "Image or PDF, up to 5 MB",
+    proofTooBig: "The file is larger than 5 MB",
+    proofInvalid: "Only images or PDF files are accepted",
+    sendReport: "Send notice",
+    sending: "Sending...",
+    reportSent: "Notice sent. The administrator will confirm it.",
+    reportError: "Could not send the notice",
+    reportedBanner: "You reported paying. We're waiting for the administrator to confirm.",
+    previousPending: (n: number) =>
+      n === 1 ? "You have 1 unpaid previous share" : `You have ${n} unpaid previous shares`,
+    history: "History",
+    noHistory: "There are no previous shares yet.",
+    houseExpenses: "House expenses",
+    houseExpensesDesc: "Review the shared expenses behind your share.",
+    loadError: "Could not load your account",
+    expected: "To collect",
+    collected: "Collected",
+    toConfirm: "To confirm",
+    collectionsEmpty: "No shares for this month",
+    collectionsEmptyDesc: "Use “Refresh shares” to generate them.",
+    refresh: "Refresh shares",
+    refreshing: "Refreshing...",
+    refreshed: (created: number, updated: number) =>
+      `Shares refreshed (${created} new, ${updated} updated)`,
+    refreshedNone: "Shares were already up to date",
+    refreshError: "Could not refresh the shares",
+    confirmPayment: "Confirm payment",
+    rejectReport: "Reject notice",
+    viewProof: "View proof",
+    confirmTitle: "Confirm the payment?",
+    confirmDesc: (name: string, amount: string) =>
+      `You'll mark ${name}'s share of ${amount} as paid.`,
+    rejectTitle: "Reject the notice?",
+    rejectDesc: "The share will go back to pending.",
+    confirmedToast: "Payment confirmed",
+    rejectedToast: "Notice rejected",
+    actionError: "Could not complete the action",
+    reportedAt: (date: string) => `Reported ${date}`
   },
   pricing: {
     title: "Charging Rules (Current)",
@@ -236,6 +340,31 @@ export const strings = {
     validationAmount: "Invalid amount",
     confirmDeleteTag: "Are you sure you want to delete this tag?",
     confirmDeleteExpense: "Are you sure you want to delete this expense?",
+    loadError: "Error loading expenses",
+    commonExpenses: "Shared expenses",
+    rentalsOf: (month: string) => `Stays in ${month}`,
+    monthTotal: "Month total",
+    membersCount: (n: number) => (n === 1 ? "1 member" : `${n} members`),
+    variablePct: "% Variable",
+    variable: "Variable",
+    fixedFee: "Fixed fee ($)",
+    fixed: "Fixed",
+    deleteExpenseHint: "Delete expense",
+    deleteExpenseDesc: "This will remove the expense for this and future months.",
+    irreversible: "This action cannot be undone.",
+    duplicateTag: "This member already has this tag assigned",
+    prevMonth: "Previous month",
+    nextMonth: "Next month",
+    frequencyHints: {
+      monthly: "Recurring",
+      oneTime: "One time only"
+    },
+    exportSheets: {
+      members: "Members Summary",
+      expenses: "Shared Expenses",
+      tag: "Tag/Category",
+      email: "Email"
+    },
     frequencies: {
       monthly: "Monthly",
       quarterly: "Quarterly",
@@ -257,7 +386,12 @@ export const strings = {
   houseStatus: {
     upcomingBookings: "Upcoming Bookings",
     occupied: "Occupied",
-    available: "Available"
+    available: "Available",
+    today: "Today",
+    tomorrow: "Tomorrow",
+    inDays: (n: number) => `In ${n} days`,
+    until: (date: string) => `until ${date}`,
+    freeUntil: (date: string) => `Free until ${date}`
   },
   notifications: {
     title: "Notifications",
@@ -269,6 +403,7 @@ export const strings = {
       booking_cancelled: "Your booking has been cancelled",
       new_expense: (title: string) => `New expense registered: ${title}`,
       added_to_property: (name: string) => `You have been included in the property: ${name}`,
+      payment_reported: (name: string) => `${name} reported paying their share`,
     }
   },
   footer: {
@@ -345,6 +480,7 @@ export const strings = {
       notesPlaceholder: "Additional observations...",
       isPaid: "Already paid",
       createdAt: "Creation Date",
+      advanced: "Advanced options",
       save: "Save Payment",
       saving: "Saving...",
     },
@@ -361,5 +497,24 @@ export const strings = {
     syncSuccess: "Payments synced successfully",
     syncNone: "No pending expenses to sync",
     syncError: "Error syncing payments",
+    syncTooltip: "Generates or updates the shares for the selected month",
+    deleteDesc: "This action cannot be undone.",
+    markPaidTitle: "Mark as paid?",
+    markPaidDesc: "The payment status will change to “Paid”.",
+    allMonths: "Show all months",
+    carriedOver: "From previous months",
+    monthLabel: "Month",
+    export: {
+      sheet: "Payments",
+      title: "Title",
+      description: "Description",
+      amount: "Amount",
+      type: "Type",
+      category: "Category",
+      dueDate: "Due date",
+      paidDate: "Paid date",
+      status: "Status",
+      notes: "Notes",
+    },
   }
 };

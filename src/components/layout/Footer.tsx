@@ -1,9 +1,13 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { Heart } from 'lucide-react';
 
 const Footer = () => {
   const { strings } = useLanguage();
+  // Dentro de una propiedad, en móvil hay una barra inferior fija (h-16): dejamos
+  // espacio para que no tape el footer.
+  const hasBottomNav = useLocation().pathname.startsWith('/property/');
   const currentYear = new Date().getFullYear();
   const [isBeating, setIsBeating] = useState(false);
 
@@ -36,7 +40,7 @@ const Footer = () => {
   };
 
   return (
-    <footer className="bg-white border-t border-slate-200 py-8 mt-auto">
+    <footer className={`bg-white border-t border-slate-200 py-8 mt-auto ${hasBottomNav ? 'pb-28 md:pb-8' : ''}`}>
       <div className="max-w-5xl mx-auto px-4">
         <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-slate-500 text-sm">
           <div className="flex items-center gap-1">

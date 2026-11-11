@@ -1,6 +1,7 @@
 import {
   collection,
   addDoc,
+  setDoc,
   getDocs,
   query,
   where,
@@ -10,12 +11,17 @@ import {
   deleteField,
   Timestamp,
   orderBy,
+  type QueryDocumentSnapshot,
+  type DocumentData,
 } from 'firebase/firestore';
-import { db } from './firebase';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { db, storage } from './firebase';
 import type { PaymentRecord, PaymentStatus } from '../types';
 import { getPropertyById } from './propertyService';
 import { getSharedExpenses, getMemberTags, getMemberShares, calculateMemberPayments } from './expensesService';
 import { getBookings } from './bookingService';
+import { notificationService } from './notificationService';
+import { isExpenseActiveInMonth, bookingTouchesMonth } from '../lib/billing';
 
 const COLLECTION = 'propertyPayments';
 
@@ -25,8 +31,22 @@ export const deriveStatus = (dueDate?: string, paidDate?: string): PaymentStatus
   if (!dueDate) return 'pending';
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const due = new Date(dueDate);
+  // OJO: new Date('YYYY-MM-DD') se interpreta como medianoche UTC, que en Chile es el
+  // día ANTERIOR a las 21:00. Eso marcaba la cuota como vencida el mismo día de su
+  // vencimiento. Parseamos como fecha local.
+  const [year, month, day] = dueDate.split('-').map(Number);
+  const due = new Date(year, month - 1, day);
   return due < today ? 'overdue' : 'pending';
+};
+
+const toRecord = (d: QueryDocumentSnapshot<DocumentData>): PaymentRecord => {
+  const data = d.data();
+  return {
+    id: d.id,
+    ...data,
+    // Recompute status from source of truth dates
+    status: deriveStatus(data.dueDate, data.paidDate),
+  } as PaymentRecord;
 };
 
 // ---------- READ ----------
@@ -37,15 +57,7 @@ export const getPayments = async (propertyId: string): Promise<PaymentRecord[]> 
     orderBy('createdAt', 'desc')
   );
   const snap = await getDocs(q);
-  return snap.docs.map(d => {
-    const data = d.data();
-    return {
-      id: d.id,
-      ...data,
-      // Recompute status from source of truth dates
-      status: deriveStatus(data.dueDate, data.paidDate),
-    } as PaymentRecord;
-  });
+  return snap.docs.map(toRecord);
 };
 
 // ---------- CREATE ----------
@@ -151,15 +163,29 @@ export const markPaymentAsPaid = async (
   }
 };
 
-// ---------- SYNC MONTHLY EXPENSES TO PAYMENTS ----------
-// Auto-generates pending payment records for each member based on their
-// shared expenses + booking costs for the specified month.
-// Uses syncId to prevent duplicate entries.
+// ══════════════════════════════════════════════════════════════════════════════
+// ESTADOS DE CUENTA MENSUALES (cuota de cada miembro)
+// ══════════════════════════════════════════════════════════════════════════════
+
+export const statementSyncId = (email: string, period: string) =>
+  `expense_sync_${email.toLowerCase()}_${period}`;
+
+export interface SyncResult {
+  success: boolean;
+  created: number;
+  updated: number;
+  skipped: number;
+}
+
+// Genera o ACTUALIZA el estado de cuenta de cada miembro para el mes indicado.
+// - Idempotente: usa syncId (email + período) para no duplicar.
+// - Mientras la cuota esté impaga, refresca los montos (p. ej. si entró una reserva
+//   después de la primera generación). Una cuota ya pagada nunca se toca.
 export const syncMonthlyExpensesToPayments = async (
   propertyId: string,
   year: number,
   month: number
-): Promise<{ success: boolean; created: number; skipped: number }> => {
+): Promise<SyncResult> => {
   try {
     // Fetch all required data in parallel
     const [property, expensesData, tagsData, sharesData, bookingsData] = await Promise.all([
@@ -171,23 +197,13 @@ export const syncMonthlyExpensesToPayments = async (
     ]);
 
     if (!property?.allowedEmails?.length) {
-      return { success: true, created: 0, skipped: 0 };
+      return { success: true, created: 0, updated: 0, skipped: 0 };
     }
 
     const allowedEmails = property.allowedEmails as string[];
 
-    // Filter shared expenses active for the given month
-    const filteredExpenses = expensesData.filter(exp => {
-      if (!exp.createdAt) return false;
-      const createdDate = new Date(exp.createdAt);
-      const createdYear = createdDate.getFullYear();
-      const createdMonth = createdDate.getMonth() + 1;
-
-      if (exp.frequency === 'one-time') {
-        return createdYear === year && createdMonth === month;
-      }
-      return createdYear < year || (createdYear === year && createdMonth <= month);
-    });
+    // Gastos comunes activos en el mes (regla compartida con la pantalla de Gastos)
+    const filteredExpenses = expensesData.filter(exp => isExpenseActiveInMonth(exp, year, month));
 
     // Calculate shared expense amounts per member
     const sharedPayments = calculateMemberPayments(filteredExpenses, sharesData, tagsData, allowedEmails);
@@ -204,20 +220,12 @@ export const syncMonthlyExpensesToPayments = async (
     // Calculate booking amounts per member for the target month
     const bookingAmounts: Record<string, number> = {};
 
-
     for (const email of allowedEmails) {
       const uid = emailToUid[email.toLowerCase()];
       if (!uid) continue;
-      const memberBookings = bookingsData.filter(b => {
-        if (b.userId !== uid || b.status !== 'confirmed') return false;
-        const startDate = new Date(b.startDate);
-        const endDate = new Date(b.endDate);
-        return (
-          (startDate.getFullYear() === year && startDate.getMonth() + 1 === month) ||
-          (endDate.getFullYear() === year && endDate.getMonth() + 1 === month) ||
-          (startDate < new Date(year, month - 1, 1) && endDate > new Date(year, month, 0))
-        );
-      });
+      const memberBookings = bookingsData.filter(
+        b => b.userId === uid && b.status === 'confirmed' && bookingTouchesMonth(b, year, month)
+      );
       bookingAmounts[email] = memberBookings.reduce((sum, b) => sum + (b.totalCost || 0), 0);
     }
 
@@ -225,16 +233,19 @@ export const syncMonthlyExpensesToPayments = async (
     const lastDay = new Date(year, month, 0); // month is 1-based, so month,0 = last day
     const dueDate = `${lastDay.getFullYear()}-${String(lastDay.getMonth() + 1).padStart(2, '0')}-${String(lastDay.getDate()).padStart(2, '0')}`;
     const monthStr = String(month).padStart(2, '0');
+    const period = `${year}-${monthStr}`;
 
     const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
     const monthLabel = monthNames[month - 1];
 
     let created = 0;
+    let updated = 0;
     let skipped = 0;
 
     for (const email of allowedEmails) {
-      const sharedAmt = sharedPayments[email] || 0;
-      const bookingAmt = bookingAmounts[email] || 0;
+      const emailLower = email.toLowerCase();
+      const sharedAmt = Math.round(sharedPayments[email] || 0);
+      const bookingAmt = Math.round(bookingAmounts[email] || 0);
       const totalAmt = sharedAmt + bookingAmt;
 
       if (totalAmt <= 0) {
@@ -242,44 +253,245 @@ export const syncMonthlyExpensesToPayments = async (
         continue;
       }
 
-      const syncId = `expense_sync_${email.toLowerCase()}_${year}-${monthStr}`;
+      const syncId = statementSyncId(emailLower, period);
+      const description = `Gastos compartidos: $${sharedAmt.toLocaleString('es-CL')}\nArriendos: $${bookingAmt.toLocaleString('es-CL')}`;
 
-      // Check for existing payment with this syncId to prevent duplicates
       const existingQ = query(
         collection(db, COLLECTION),
         where('propertyId', '==', propertyId),
         where('syncId', '==', syncId)
       );
       const existingSnap = await getDocs(existingQ);
+
       if (!existingSnap.empty) {
-        skipped++;
+        const existing = existingSnap.docs[0];
+        const data = existing.data();
+
+        // Ya pagada: no se toca jamás.
+        if (data.paidDate) {
+          skipped++;
+          continue;
+        }
+
+        const unchanged =
+          data.amount === totalAmt &&
+          data.sharedAmount === sharedAmt &&
+          data.bookingAmount === bookingAmt &&
+          data.memberEmail === emailLower &&
+          data.period === period &&
+          data.kind === 'member_statement';
+
+        if (unchanged) {
+          skipped++;
+          continue;
+        }
+
+        await updateDoc(existing.ref, {
+          amount: totalAmt,
+          description,
+          sharedAmount: sharedAmt,
+          bookingAmount: bookingAmt,
+          memberEmail: emailLower,
+          period,
+          kind: 'member_statement',
+          updatedAt: Timestamp.now(),
+        });
+        updated++;
         continue;
       }
 
-      const user = usersData.find(u => u.email?.toLowerCase() === email.toLowerCase());
+      const user = usersData.find(u => u.email?.toLowerCase() === emailLower);
       const displayName = user?.displayName || email;
 
-      await addDoc(collection(db, COLLECTION), {
+      // ID determinista (no addDoc): si dos admins abren la app a la vez y ambos ven que
+      // la cuota no existe, los dos escriben el MISMO documento en vez de duplicarla.
+      const statementDocId = `${propertyId}_${syncId}`.replace(/[^a-zA-Z0-9_@.-]/g, '_');
+
+      await setDoc(doc(db, COLLECTION, statementDocId), {
         propertyId,
         title: `Cuota ${monthLabel} ${year} — ${displayName}`,
-        description: `Gastos compartidos: $${sharedAmt.toLocaleString('es-CL')}\nArriendos: $${bookingAmt.toLocaleString('es-CL')}`,
-        amount: Math.round(totalAmt),
+        description,
+        amount: totalAmt,
         type: 'incoming' as const,
         category: 'Cuota Mensual',
         dueDate,
         status: 'pending' as const,
         syncId,
-        notes: `Generado automáticamente para ${email}`,
+        kind: 'member_statement' as const,
+        memberEmail: emailLower,
+        period,
+        sharedAmount: sharedAmt,
+        bookingAmount: bookingAmt,
+        notes: `Generado automáticamente para ${emailLower}`,
         createdAt: Timestamp.now(),
         updatedAt: Timestamp.now(),
       });
       created++;
     }
 
-    return { success: true, created, skipped };
+    return { success: true, created, updated, skipped };
   } catch (error) {
     console.error('Error syncing monthly expenses to payments:', error);
-    return { success: false, created: 0, skipped: 0 };
+    return { success: false, created: 0, updated: 0, skipped: 0 };
   }
 };
 
+// Migración perezosa: las cuotas generadas ANTES de existir los campos estructurados
+// solo tienen el email dentro del syncId. Les agrega memberEmail/period/kind (y el
+// desglose si se puede leer de la descripción) para que el miembro las vea y las
+// reglas de Firestore puedan identificar al dueño. Idempotente.
+const SYNC_ID_RE = /^expense_sync_(.+)_(\d{4}-\d{2})$/;
+
+const parseAmountFromDescription = (description: string, label: string): number | undefined => {
+  const match = new RegExp(`${label}: \\$([\\d.]+)`).exec(description);
+  return match ? Number(match[1].replace(/\./g, '')) : undefined;
+};
+
+export const backfillStatementFields = async (propertyId: string): Promise<number> => {
+  try {
+    const snap = await getDocs(query(collection(db, COLLECTION), where('propertyId', '==', propertyId)));
+    let patched = 0;
+
+    for (const d of snap.docs) {
+      const data = d.data();
+      if (data.memberEmail || typeof data.syncId !== 'string') continue;
+
+      const match = SYNC_ID_RE.exec(data.syncId);
+      if (!match) continue;
+
+      const description = typeof data.description === 'string' ? data.description : '';
+      const patch: Record<string, unknown> = {
+        memberEmail: match[1].toLowerCase(),
+        period: match[2],
+        kind: 'member_statement',
+      };
+      const shared = parseAmountFromDescription(description, 'Gastos compartidos');
+      const booking = parseAmountFromDescription(description, 'Arriendos');
+      if (shared !== undefined) patch.sharedAmount = shared;
+      if (booking !== undefined) patch.bookingAmount = booking;
+
+      await updateDoc(d.ref, patch);
+      patched++;
+    }
+
+    return patched;
+  } catch (error) {
+    console.error('Error backfilling statement fields:', error);
+    return 0;
+  }
+};
+
+// ---------- LECTURA DE ESTADOS DE CUENTA ----------
+const byPeriodDesc = (a: PaymentRecord, b: PaymentRecord) =>
+  (b.period ?? b.dueDate ?? '').localeCompare(a.period ?? a.dueDate ?? '');
+
+/** Las cuotas de UN miembro en UNA propiedad. Es lo único que un miembro puede leer. */
+export const getMemberStatements = async (propertyId: string, email: string): Promise<PaymentRecord[]> => {
+  try {
+    const snap = await getDocs(query(
+      collection(db, COLLECTION),
+      where('propertyId', '==', propertyId),
+      where('memberEmail', '==', email.toLowerCase())
+    ));
+    return snap.docs.map(toRecord).sort(byPeriodDesc);
+  } catch (error) {
+    console.error('Error getting member statements:', error);
+    return [];
+  }
+};
+
+/** Las cuotas de un miembro en TODAS sus propiedades (vista personal). */
+export const getUserStatements = async (email: string): Promise<PaymentRecord[]> => {
+  try {
+    const snap = await getDocs(query(
+      collection(db, COLLECTION),
+      where('memberEmail', '==', email.toLowerCase())
+    ));
+    return snap.docs.map(toRecord).sort(byPeriodDesc);
+  } catch (error) {
+    console.error('Error getting user statements:', error);
+    return [];
+  }
+};
+
+/** Las cuotas de TODOS los miembros de un mes. Solo admins (lo exigen las reglas). */
+export const getPropertyStatements = async (propertyId: string, period: string): Promise<PaymentRecord[]> => {
+  try {
+    const snap = await getDocs(query(
+      collection(db, COLLECTION),
+      where('propertyId', '==', propertyId),
+      where('period', '==', period)
+    ));
+    return snap.docs.map(toRecord).filter(p => p.kind === 'member_statement');
+  } catch (error) {
+    console.error('Error getting property statements:', error);
+    return [];
+  }
+};
+
+// ---------- AVISO DE PAGO (miembro) / CONFIRMACIÓN (admin) ----------
+export const uploadPaymentProof = async (
+  propertyId: string,
+  uid: string,
+  paymentId: string,
+  file: File
+): Promise<string> => {
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const path = `proofs/${propertyId}/${uid}/${paymentId}_${safeName}`;
+  await uploadBytes(ref(storage, path), file);
+  return path;
+};
+
+/** Resuelve la URL de un comprobante al momento de verlo (aplican las reglas de Storage). */
+export const getPaymentProofUrl = (proofPath: string): Promise<string> =>
+  getDownloadURL(ref(storage, proofPath));
+
+/** El miembro avisa que pagó. Queda "Por confirmar" hasta que un admin lo apruebe. */
+export const reportPaymentMade = async (
+  payment: PaymentRecord,
+  reporter: { uid: string; name: string },
+  proofPath?: string
+): Promise<{ success: boolean }> => {
+  try {
+    await updateDoc(doc(db, COLLECTION, payment.id), {
+      reportedPaidAt: Timestamp.now(),
+      ...(proofPath ? { proofPath } : {}),
+      updatedAt: Timestamp.now(),
+    });
+
+    // Avisar a los admins (no bloquea el resultado si falla)
+    try {
+      const property = await getPropertyById(payment.propertyId);
+      for (const adminId of property?.admins ?? []) {
+        if (adminId === reporter.uid) continue;
+        await notificationService.createNotification({
+          userId: adminId,
+          type: 'payment_reported',
+          data: { propertyName: property?.name, userName: reporter.name },
+        });
+      }
+    } catch (error) {
+      console.error('Error notifying admins of reported payment:', error);
+    }
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error reporting payment:', error);
+    return { success: false };
+  }
+};
+
+/** El admin rechaza un aviso de pago: la cuota vuelve a "pendiente". */
+export const clearPaymentReport = async (paymentId: string): Promise<{ success: boolean }> => {
+  try {
+    await updateDoc(doc(db, COLLECTION, paymentId), {
+      reportedPaidAt: deleteField(),
+      proofPath: deleteField(),
+      updatedAt: Timestamp.now(),
+    });
+    return { success: true };
+  } catch (error) {
+    console.error('Error clearing payment report:', error);
+    return { success: false };
+  }
+};

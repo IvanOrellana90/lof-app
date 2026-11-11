@@ -161,12 +161,17 @@ export const getUserBookings = async (userId: string): Promise<Booking[]> => {
 
     const bookingsSnap = await getDocs(q);
 
-    // Necesitamos los nombres de las propiedades para mostrarlas en el dashboard
-    const propertiesSnap = await getDocs(collection(db, "properties"));
+    // Necesitamos los nombres de las propiedades para mostrarlas en el dashboard.
+    // Se piden SOLO las propiedades de estas reservas, una por una: leer la colección
+    // completa filtraría propiedades ajenas y las reglas de Firestore lo rechazarían.
+    const propertyIds = Array.from(new Set(
+      bookingsSnap.docs.map(d => d.data().propertyId as string).filter(Boolean)
+    ));
     const propertiesMap: Record<string, string> = {};
-    propertiesSnap.forEach(doc => {
-      propertiesMap[doc.id] = doc.data().name || "Propiedad";
-    });
+    await Promise.all(propertyIds.map(async id => {
+      const property = await getPropertyById(id);
+      if (property) propertiesMap[id] = property.name || "Propiedad";
+    }));
 
     return bookingsSnap.docs.map(doc => {
       const data = doc.data();

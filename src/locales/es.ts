@@ -45,6 +45,18 @@ export const strings = {
       sharedLabel: "Gastos Comunes",
       bookingLabel: "Reservas",
     },
+    myAccounts: {
+      title: "Mis cuentas",
+      empty: "No tienes cuotas pendientes.",
+      viewAccount: "Ver cuenta",
+      owedTotal: "Debes en total",
+      owedAcross: (n: number) => (n === 1 ? "en 1 propiedad" : `en ${n} propiedades`),
+      allPaid: "Estás al día",
+      allPaidDesc: "No tienes cuotas pendientes.",
+      hasOverdue: "Incluye cuotas vencidas",
+      nextStay: "Próxima estadía",
+      noNextStay: "Sin estadías próximas",
+    },
   },
   nav: {
     dashboard: "Panel",
@@ -55,7 +67,18 @@ export const strings = {
     community: "Comunidad",
     profile: "Mi Perfil",
     logout: "Cerrar Sesión",
-    settings: "Configuración"
+    settings: "Configuración",
+    expensesShort: "Gastos",
+    account: "Cuenta",
+    houseExpenses: "Gastos de la casa",
+    properties: "Mis Propiedades",
+    switchProperty: "Cambiar de propiedad",
+    allProperties: "Todas mis propiedades",
+    more: "Más",
+    adminSection: "Administración",
+    notificationsLabel: "Notificaciones",
+    userMenuLabel: "Menú de usuario",
+    mainNavLabel: "Navegación principal"
   },
   profile: {
     title: "Mi Perfil",
@@ -63,7 +86,9 @@ export const strings = {
     lblName: "Nombre visible",
     lblEmail: "Correo electrónico",
     btnSave: "Guardar Cambios",
-    successUpdate: "Perfil actualizado correctamente"
+    successUpdate: "Perfil actualizado correctamente",
+    language: "Idioma",
+    languageHint: "Se aplica de inmediato en toda la app."
   },
   home: {
     houseStatusTitle: "Estado de la Casa",
@@ -74,7 +99,19 @@ export const strings = {
     btnPayments: "Caja de Pagos",
     historySubtitle: "Revisa los pagos anteriores",
     paymentsSubtitle: "Registrar ingresos y egresos de la propiedad.",
-    pricingTitle: "Tarifas Vigentes"
+    pricingTitle: "Tarifas Vigentes",
+    attentionTitle: "Pendiente de tu atención",
+    pendingRequests: (n: number) =>
+      n === 1 ? "1 solicitud de reserva por aprobar" : `${n} solicitudes de reserva por aprobar`,
+    reviewRequests: "Revisar",
+    myPendingBooking: (range: string) => `Tu reserva del ${range} espera aprobación`,
+    viewBooking: "Ver reserva",
+    viewAccount: "Ver cuenta",
+    myDue: (amount: string, date: string) => `Tu cuota de este mes: ${amount} · vence el ${date}`,
+    myDueNoDate: (amount: string) => `Tu cuota de este mes: ${amount}`,
+    myOverdue: (amount: string) => `Tienes cuotas vencidas por ${amount}`,
+    paymentsToConfirm: (n: number) =>
+      n === 1 ? "1 pago por confirmar" : `${n} pagos por confirmar`
   },
   bankCard: {
     title: "Datos de Transferencia",
@@ -82,6 +119,73 @@ export const strings = {
     accountTypeLabel: "Tipo de Cuenta",
     accountLabel: "Número de Cuenta",
     copiedMsg: "¡Copiado!"
+  },
+  account: {
+    title: "Mi cuenta",
+    subtitle: "Lo que debes este mes y cómo pagarlo.",
+    tabMine: "Mi cuenta",
+    tabCollections: "Cobranza",
+    youOwe: "Debes",
+    dueOn: (date: string) => `Vence el ${date}`,
+    paidOn: (date: string) => `Pagado el ${date}`,
+    noStatement: "Aún no tienes cuota este mes",
+    noStatementDesc: "Se genera automáticamente con los gastos comunes y tus estadías. Si crees que falta algo, consúltale al administrador.",
+    breakdown: "Desglose",
+    sharedExpenses: "Gastos comunes",
+    stays: "Estadías",
+    total: "Total",
+    status: {
+      pending: "Pendiente",
+      reported: "Por confirmar",
+      paid: "Pagado",
+      overdue: "Vencido"
+    },
+    howToPay: "Cómo pagar",
+    copyAll: "Copiar datos",
+    copiedAll: "Datos copiados",
+    copyField: "Copiar",
+    iPaid: "Ya pagué",
+    reportTitle: "Avisar que pagaste",
+    reportDesc: "El administrador revisará tu aviso y confirmará el pago.",
+    attachProof: "Comprobante (opcional)",
+    attachHint: "Imagen o PDF, máximo 5 MB",
+    proofTooBig: "El archivo supera los 5 MB",
+    proofInvalid: "Solo se aceptan imágenes o PDF",
+    sendReport: "Enviar aviso",
+    sending: "Enviando...",
+    reportSent: "Aviso enviado. El administrador lo confirmará.",
+    reportError: "No se pudo enviar el aviso",
+    reportedBanner: "Avisaste que pagaste. Estamos esperando la confirmación del administrador.",
+    previousPending: (n: number) =>
+      n === 1 ? "Tienes 1 cuota anterior sin pagar" : `Tienes ${n} cuotas anteriores sin pagar`,
+    history: "Historial",
+    noHistory: "Todavía no hay cuotas anteriores.",
+    houseExpenses: "Gastos de la casa",
+    houseExpensesDesc: "Revisa los gastos comunes que originan tu cuota.",
+    loadError: "No se pudo cargar tu cuenta",
+    expected: "Por cobrar",
+    collected: "Cobrado",
+    toConfirm: "Por confirmar",
+    collectionsEmpty: "No hay cuotas para este mes",
+    collectionsEmptyDesc: "Usa «Actualizar cuotas» para generarlas.",
+    refresh: "Actualizar cuotas",
+    refreshing: "Actualizando...",
+    refreshed: (created: number, updated: number) =>
+      `Cuotas actualizadas (${created} nuevas, ${updated} modificadas)`,
+    refreshedNone: "Las cuotas ya estaban al día",
+    refreshError: "No se pudieron actualizar las cuotas",
+    confirmPayment: "Confirmar pago",
+    rejectReport: "Rechazar aviso",
+    viewProof: "Ver comprobante",
+    confirmTitle: "¿Confirmar el pago?",
+    confirmDesc: (name: string, amount: string) =>
+      `Marcarás como pagada la cuota de ${name} por ${amount}.`,
+    rejectTitle: "¿Rechazar el aviso?",
+    rejectDesc: "La cuota volverá a quedar pendiente.",
+    confirmedToast: "Pago confirmado",
+    rejectedToast: "Aviso rechazado",
+    actionError: "No se pudo completar la acción",
+    reportedAt: (date: string) => `Avisó el ${date}`
   },
   pricing: {
     title: "Reglas de Cobro (Vigentes)",
@@ -236,6 +340,31 @@ export const strings = {
     validationAmount: "Monto inválido",
     confirmDeleteTag: "¿Estás seguro de eliminar este tag?",
     confirmDeleteExpense: "¿Estás seguro de eliminar este gasto?",
+    loadError: "Error cargando los gastos",
+    commonExpenses: "Gastos comunes",
+    rentalsOf: (month: string) => `Arriendos de ${month}`,
+    monthTotal: "Total del mes",
+    membersCount: (n: number) => (n === 1 ? "1 miembro" : `${n} miembros`),
+    variablePct: "% Variable",
+    variable: "Variable",
+    fixedFee: "Cuota fija ($)",
+    fixed: "Fijo",
+    deleteExpenseHint: "Eliminar gasto",
+    deleteExpenseDesc: "Esta acción eliminará el gasto para este y futuros meses.",
+    irreversible: "Esta acción no se puede deshacer.",
+    duplicateTag: "Este miembro ya tiene asignado este tag",
+    prevMonth: "Mes anterior",
+    nextMonth: "Mes siguiente",
+    frequencyHints: {
+      monthly: "Recurrente",
+      oneTime: "Solo una vez"
+    },
+    exportSheets: {
+      members: "Resumen Miembros",
+      expenses: "Gastos Comunes",
+      tag: "Tag/Categoría",
+      email: "Correo"
+    },
     frequencies: {
       monthly: "Mensual",
       quarterly: "Trimestral",
@@ -257,7 +386,12 @@ export const strings = {
   houseStatus: {
     upcomingBookings: "Próximos Arriendos",
     occupied: "Ocupada",
-    available: "Disponible"
+    available: "Disponible",
+    today: "Hoy",
+    tomorrow: "Mañana",
+    inDays: (n: number) => `En ${n} días`,
+    until: (date: string) => `hasta el ${date}`,
+    freeUntil: (date: string) => `Libre hasta el ${date}`
   },
   notifications: {
     title: "Notificaciones",
@@ -269,6 +403,7 @@ export const strings = {
       booking_cancelled: "Tu reserva ha sido cancelada",
       new_expense: (title: string) => `Nuevo gasto registrado: ${title}`,
       added_to_property: (name: string) => `Has sido incluido en la propiedad: ${name}`,
+      payment_reported: (name: string) => `${name} avisó que pagó su cuota`,
     }
   },
   footer: {
@@ -345,6 +480,7 @@ export const strings = {
       notesPlaceholder: "Observaciones adicionales...",
       isPaid: "Ya fue pagado",
       createdAt: "Fecha de Creación",
+      advanced: "Opciones avanzadas",
       save: "Guardar Pago",
       saving: "Guardando...",
     },
@@ -361,5 +497,24 @@ export const strings = {
     syncSuccess: "Pagos sincronizados correctamente",
     syncNone: "No hay gastos pendientes para sincronizar",
     syncError: "Error al sincronizar pagos",
+    syncTooltip: "Genera o actualiza las cuotas del mes seleccionado",
+    deleteDesc: "Esta acción no se puede deshacer.",
+    markPaidTitle: "¿Marcar como pagado?",
+    markPaidDesc: "El estado del pago cambiará a «Pagado».",
+    allMonths: "Mostrar todos los meses",
+    carriedOver: "De meses anteriores",
+    monthLabel: "Mes",
+    export: {
+      sheet: "Pagos",
+      title: "Título",
+      description: "Descripción",
+      amount: "Monto",
+      type: "Tipo",
+      category: "Categoría",
+      dueDate: "Vencimiento",
+      paidDate: "Fecha de pago",
+      status: "Estado",
+      notes: "Notas",
+    },
   }
 };

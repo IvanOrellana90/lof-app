@@ -38,7 +38,8 @@ export type NotificationType =
   | 'booking_approved'
   | 'booking_cancelled'
   | 'new_expense'
-  | 'added_to_property';
+  | 'added_to_property'
+  | 'payment_reported';
 
 export interface Notification {
   id: string;
@@ -79,4 +80,18 @@ export interface PaymentRecord {
   syncId?: string; // Used for auto-generated payments to prevent duplicates
   createdAt: any; // Firestore Timestamp
   updatedAt: any;
+
+  // ── Estado de cuenta mensual de un miembro (generado por syncMonthlyExpensesToPayments) ──
+  // Campos estructurados: permiten que las reglas de Firestore y las consultas
+  // identifiquen "mis" cuotas sin parsear el syncId ni el texto de notas.
+  kind?: 'member_statement';
+  memberEmail?: string; // siempre en minúsculas
+  period?: string; // YYYY-MM
+  sharedAmount?: number; // parte de gastos comunes
+  bookingAmount?: number; // parte de estadías
+  // El miembro avisa que pagó; el admin confirma (paidDate) o rechaza (se borra).
+  reportedPaidAt?: { toDate: () => Date }; // Firestore Timestamp
+  // Ruta en Storage (NO la URL de descarga: esa lleva un token que funciona para
+  // cualquiera que la tenga). Se resuelve al momento de verla, así rigen las reglas.
+  proofPath?: string;
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Toaster } from 'sonner';
 
@@ -14,6 +14,8 @@ import Settings from './pages/Settings';
 import PropertiesDashboard from './pages/PropertiesDashboard';
 import PropertyGuard from './components/auth/PropertyGuard';
 import Footer from './components/layout/Footer';
+import Account from './pages/Account';
+import StatementsAutoSync from './features/account/StatementsAutoSync';
 
 
 // Placeholders temporales para las otras páginas
@@ -33,6 +35,49 @@ const PrivateRoute = ({ children }: { children: React.ReactNode }) => {
 
 import { LanguageProvider } from './context/LanguageContext';
 import { NotificationProvider } from './context/NotificationContext';
+import { PropertyProvider } from './context/PropertyContext';
+
+/**
+ * Todo lo que vive dentro de /property/:propertyId/*.
+ * El `key` fuerza un remontaje al cambiar de propiedad: sin él, PropertyGuard
+ * (que verifica acceso una sola vez por montaje) no se re-ejecutaría al usar
+ * el selector de propiedades y el estado de la propiedad anterior se filtraría.
+ */
+const PropertyShell = () => {
+  const { propertyId } = useParams();
+
+  return (
+    <PropertyGuard key={propertyId}>
+      <PropertyProvider>
+        <SettingsProvider>
+          <StatementsAutoSync />
+          <Navbar />
+          <main className="max-w-5xl mx-auto">
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="bookings" element={<Bookings />} />
+              <Route path="account" element={<Account />} />
+              <Route path="expenses" element={<Expenses />} />
+              <Route path="community" element={<Community />} />
+              <Route path="payments" element={
+                <PropertyGuard requireAdmin={true}>
+                  <Payments />
+                </PropertyGuard>
+              } />
+              <Route path="settings" element={
+                <PropertyGuard requireAdmin={true}>
+                  <Settings />
+                </PropertyGuard>
+              } />
+              {/* Si ponen una ruta loca DENTRO de la propiedad, van al Home de la propiedad */}
+              <Route path="*" element={<Navigate to="" replace />} />
+            </Routes>
+          </main>
+        </SettingsProvider>
+      </PropertyProvider>
+    </PropertyGuard>
+  );
+};
 
 function App() {
   return (
@@ -68,33 +113,7 @@ function App() {
                   {/* 3. Rutas de Propiedad Específica (Protegidas + Contexto de Configuración) */}
                   <Route path="/property/:propertyId/*" element={
                     <PrivateRoute>
-                      <PropertyGuard>
-                        <SettingsProvider>
-                          <>
-                            <Navbar />
-                            <main className="max-w-5xl mx-auto">
-                              <Routes>
-                                <Route path="/" element={<Home />} />
-                                <Route path="bookings" element={<Bookings />} />
-                                <Route path="expenses" element={<Expenses />} />
-                                <Route path="community" element={<Community />} />
-                                <Route path="payments" element={
-                                  <PropertyGuard requireAdmin={true}>
-                                    <Payments />
-                                  </PropertyGuard>
-                                } />
-                                <Route path="settings" element={
-                                  <PropertyGuard requireAdmin={true}>
-                                    <Settings />
-                                  </PropertyGuard>
-                                } />
-                                {/* Si ponen una ruta loca DENTRO de la propiedad, van al Home de la propiedad */}
-                                <Route path="*" element={<Navigate to="" replace />} />
-                              </Routes>
-                            </main>
-                          </>
-                        </SettingsProvider>
-                      </PropertyGuard>
+                      <PropertyShell />
                     </PrivateRoute>
                   } />
 

@@ -5,14 +5,14 @@ import { doc, updateDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { auth, db, storage } from '../services/firebase';
 import { toast } from 'sonner';
-import { User, Mail, Save, Loader2, Camera, Upload } from 'lucide-react';
+import { User, Mail, Save, Loader2, Upload, Languages } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import Avatar from '../components/ui/Avatar';
 import React from 'react';
 
 const Profile = () => {
   const { user, refreshUser } = useAuth();
-  const { strings } = useLanguage();
+  const { strings, language, setLanguage } = useLanguage();
   // Estado local para los inputs
   const [name, setName] = useState(user?.displayName || '');
   const [photoURL, setPhotoURL] = useState(user?.photoURL || '');
@@ -160,10 +160,33 @@ const Profile = () => {
             </div>
           </div>
 
-          {/* Campo: Foto de Perfil (Solo informativo/borrar si se prefiere) */}
-          <div className="bg-blue-50 p-4 rounded-xl border border-blue-100 italic text-xs text-blue-700 flex gap-2">
-            <Camera size={16} className="text-blue-500 shrink-0" />
-            <span>Puedes cambiar tu foto de perfil haciendo clic directamente en el círculo de arriba. La imagen se guardará en nuestra base de datos.</span>
+          {/* Idioma: se aplica al instante, no requiere "Guardar" */}
+          <div>
+            <label className="flex items-center gap-2 text-sm font-medium text-slate-700 mb-2">
+              <Languages size={16} className="text-slate-400" />
+              {strings.profile.language}
+            </label>
+            <div className="flex p-1 bg-slate-100 rounded-xl" role="radiogroup" aria-label={strings.profile.language}>
+              {([
+                { code: 'es', label: 'Español' },
+                { code: 'en', label: 'English' },
+              ] as const).map(({ code, label }) => (
+                <button
+                  key={code}
+                  type="button"
+                  role="radio"
+                  aria-checked={language === code}
+                  onClick={() => setLanguage(code)}
+                  className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${language === code
+                    ? 'bg-white shadow-sm text-slate-900'
+                    : 'text-slate-500 hover:text-slate-700'
+                    }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-slate-400 mt-1">{strings.profile.languageHint}</p>
           </div>
 
           {/* Botón Guardar */}

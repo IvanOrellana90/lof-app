@@ -1,189 +1,158 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { CalendarPlus, Home, User, Calendar } from 'lucide-react';
-import { getBookings, type Booking } from '../../services/bookingService';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CalendarPlus, Calendar, ChevronRight } from 'lucide-react';
+import type { Booking } from '../../services/bookingService';
 import { useLanguage } from '../../context/LanguageContext';
+import { daysFromToday, formatShortDate } from '../../lib/format';
 import BookingDetailModal from '../../components/BookingDetailModal';
 
-const HouseStatus = () => {
-  const { propertyId } = useParams();
-  const { strings } = useLanguage();
-  const [loading, setLoading] = useState(true);
-  const [currentBooking, setCurrentBooking] = useState<Booking | null>(null);
-  const [upcomingBookings, setUpcomingBookings] = useState<Booking[]>([]);
+interface HouseStatusProps {
+  bookings: Booking[];
+  loading: boolean;
+}
+
+/**
+ * Hero de la Home: responde "¿está libre la casa? ¿quién la usa? ¿cuándo?".
+ * Es presentacional: recibe las reservas desde la Home (una sola consulta).
+ */
+const HouseStatus = ({ bookings, loading }: HouseStatusProps) => {
+  const { strings, language } = useLanguage();
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const t = strings.houseStatus;
 
-  useEffect(() => {
-    const loadBookings = async () => {
-      if (!propertyId) return;
+  const { current, upcoming } = useMemo(() => {
+    const confirmed = bookings.filter(b => b.status === 'confirmed');
 
-      setLoading(true);
-      const allBookings = await getBookings(propertyId);
+    const current = confirmed.find(
+      b => daysFromToday(b.startDate) <= 0 && daysFromToday(b.endDate) >= 0
+    ) ?? null;
 
-      // Solo considerar reservas confirmadas
-      const confirmedBookings = allBookings.filter(b => b.status === 'confirmed');
+    const upcoming = confirmed
+      .filter(b => daysFromToday(b.startDate) > 0)
+      .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())
+      .slice(0, 3);
 
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
+    return { current, upcoming };
+  }, [bookings]);
 
-      // Encontrar reserva actual (hoy está entre startDate y endDate)
-      const current = confirmedBookings.find(booking => {
-        const start = new Date(booking.startDate);
-        const end = new Date(booking.endDate);
-        start.setHours(0, 0, 0, 0);
-        end.setHours(0, 0, 0, 0);
-
-        return today >= start && today <= end;
-      });
-
-      // Encontrar próximas reservas (startDate > hoy)
-      const upcoming = confirmedBookings
-        .filter(booking => {
-          const start = new Date(booking.startDate);
-          start.setHours(0, 0, 0, 0);
-          return start > today;
-        })
-        .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())
-        .slice(0, 3); // Mostrar solo las próximas 3
-
-      setCurrentBooking(current || null);
-      setUpcomingBookings(upcoming);
-      setLoading(false);
-    };
-
-    loadBookings();
-  }, [propertyId]);
-
-  const formatDate = (date: Date) => {
-    return new Date(date).toLocaleDateString('es-CL', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric'
-    });
-  };
-
-  const getDaysUntil = (date: Date) => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const target = new Date(date);
-    target.setHours(0, 0, 0, 0);
-
-    const diffTime = target.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays === 0) return 'Hoy';
-    if (diffDays === 1) return 'Mañana';
-    return `En ${diffDays} días`;
+  const relativeDay = (date: Date) => {
+    const days = daysFromToday(date);
+    if (days === 0) return t.today;
+    if (days === 1) return t.tomorrow;
+    return t.inDays(days);
   };
 
   if (loading) {
     return (
-      <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-        <div className="animate-pulse">
-          <div className="h-6 bg-slate-200 rounded w-1/2 mb-4"></div>
-          <div className="h-4 bg-slate-200 rounded w-3/4 mb-6"></div>
-          <div className="h-10 bg-slate-200 rounded"></div>
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6" aria-busy="true">
+        <div className="animate-pulse space-y-3">
+          <div className="h-3 bg-slate-200 rounded w-1/3" />
+          <div className="h-8 bg-slate-200 rounded w-1/2" />
+          <div className="h-4 bg-slate-200 rounded w-2/3" />
+          <div className="h-11 bg-slate-200 rounded-xl mt-4" />
         </div>
       </div>
     );
   }
 
-  const isOccupied = currentBooking !== null;
+  const subline = current
+    ? `${current.userName} · ${t.until(formatShortDate(current.endDate, language))}`
+    : upcoming[0]
+      ? t.freeUntil(formatShortDate(upcoming[0].startDate, language))
+      : strings.home.nobodyHome;
+
+  // Estado: disponible = success, ocupada = marca (informativo, NO es un error).
+  const tone = current
+    ? { bg: 'bg-lof-50', dot: 'bg-lof-500' }
+    : { bg: 'bg-success-50', dot: 'bg-success-500' };
+
+  const headerContent = (
+    <>
+      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+        {strings.home.houseStatusTitle}
+      </p>
+      <div className="mt-1 flex items-center gap-2.5">
+        <span className="relative flex h-3 w-3">
+          {current && (
+            <span className={`absolute inline-flex h-full w-full rounded-full opacity-60 animate-ping ${tone.dot}`} />
+          )}
+          <span className={`relative inline-flex h-3 w-3 rounded-full ${tone.dot}`} />
+        </span>
+        <h2 className="text-2xl font-bold text-slate-900">
+          {current ? t.occupied : t.available}
+        </h2>
+      </div>
+      <p className="text-sm text-slate-600 mt-1 flex items-center gap-1">
+        <span className="truncate">{subline}</span>
+        {current && <ChevronRight size={14} className="flex-shrink-0 text-slate-400" />}
+      </p>
+    </>
+  );
+
+  const headerClass = `w-full text-left px-6 py-5 ${tone.bg}`;
 
   return (
-    <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-      {/* Header con estado */}
-      <div className="flex justify-between items-center mb-4">
-        <h3 className="font-bold text-slate-800 flex items-center gap-2">
-          <Home size={20} className="text-slate-600" />
-          {strings.home.houseStatusTitle}
-        </h3>
-        <span
-          className={`text-xs px-3 py-1 rounded-full font-medium ${isOccupied
-            ? 'bg-red-100 text-red-700'
-            : 'bg-green-100 text-green-700'
-            }`}
+    <section className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      {current ? (
+        <button
+          type="button"
+          onClick={() => setSelectedBooking(current)}
+          className={`${headerClass} block hover:brightness-95 transition`}
         >
-          {isOccupied ? 'Ocupada' : strings.home.statusAvailable}
-        </span>
+          {headerContent}
+        </button>
+      ) : (
+        <div className={headerClass}>{headerContent}</div>
+      )}
+
+      {upcoming.length > 0 && (
+        <div className="px-6 pt-5">
+          <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">
+            {t.upcomingBookings}
+          </h3>
+          <ul className="space-y-2">
+            {upcoming.map(booking => (
+              <li key={booking.id}>
+                <button
+                  type="button"
+                  onClick={() => setSelectedBooking(booking)}
+                  className="w-full flex items-center justify-between gap-3 p-3 bg-slate-50 rounded-lg border border-slate-100 hover:border-lof-200 hover:bg-white transition-all text-left group"
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <span className="w-8 h-8 bg-lof-100 rounded-full flex items-center justify-center flex-shrink-0 group-hover:bg-lof-600 transition-colors">
+                      <Calendar size={14} className="text-lof-600 group-hover:text-white" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-slate-800 truncate">{booking.userName}</span>
+                      <span className="block text-xs text-slate-500">
+                        {formatShortDate(booking.startDate, language)} – {formatShortDate(booking.endDate, language)}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="text-xs font-medium text-lof-600 bg-lof-50 px-2 py-1 rounded flex-shrink-0">
+                    {relativeDay(booking.startDate)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="p-6">
+        <Link
+          to="bookings"
+          className="w-full flex items-center justify-center gap-2 bg-lof-600 hover:bg-lof-700 text-white py-3 px-4 rounded-xl font-semibold transition-all shadow-lg shadow-lof-500/20"
+        >
+          <CalendarPlus size={20} />
+          {strings.home.btnNewBooking}
+        </Link>
       </div>
 
-      {/* Estado actual */}
-      {isOccupied && currentBooking ? (
-        <div
-          className="mb-6 p-4 bg-red-50 border border-red-100 rounded-xl cursor-pointer hover:bg-red-100 transition-all hover:scale-[1.02] active:scale-[0.98]"
-          onClick={() => setSelectedBooking(currentBooking)}
-        >
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0">
-              <User size={20} className="text-red-600" />
-            </div>
-            <div className="flex-1">
-              <p className="text-sm font-medium text-red-900">
-                {currentBooking.userName}
-              </p>
-              <p className="text-xs text-red-600 mt-1">
-                {formatDate(currentBooking.startDate)} - {formatDate(currentBooking.endDate)}
-              </p>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <p className="text-slate-500 text-sm mb-6">{strings.home.nobodyHome}</p>
-      )}
-
-      {/* Próximos Arriendos */}
-      {upcomingBookings.length > 0 && (
-        <div className="mb-6">
-          <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">
-            {strings.houseStatus.upcomingBookings}
-          </h4>
-          <div className="space-y-2">
-            {upcomingBookings.map((booking) => (
-              <div
-                key={booking.id}
-                className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100 hover:border-lof-200 hover:bg-white transition-all cursor-pointer group"
-                onClick={() => setSelectedBooking(booking)}
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 bg-lof-100 rounded-full flex items-center justify-center flex-shrink-0 group-hover:bg-lof-600 transition-colors">
-                    <Calendar size={14} className="text-lof-600 group-hover:text-white" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-slate-800">
-                      {booking.userName}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {formatDate(booking.startDate)}
-                    </p>
-                  </div>
-                </div>
-                <span className="text-xs font-medium text-lof-600 bg-lof-50 px-2 py-1 rounded">
-                  {getDaysUntil(booking.startDate)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Botón de nueva reserva */}
-      <Link
-        to="bookings"
-        className="w-full flex items-center justify-center gap-2 bg-lof-600 hover:bg-lof-700 text-white py-3 px-4 rounded-xl font-medium transition-all shadow-lg shadow-lof-500/20"
-      >
-        <CalendarPlus size={20} />
-        {strings.home.btnNewBooking}
-      </Link>
-
-      {/* Modal de detalle de reserva */}
       {selectedBooking && (
-        <BookingDetailModal
-          booking={selectedBooking}
-          onClose={() => setSelectedBooking(null)}
-        />
+        <BookingDetailModal booking={selectedBooking} onClose={() => setSelectedBooking(null)} />
       )}
-    </div>
+    </section>
   );
 };
 
