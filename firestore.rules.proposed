@@ -1,0 +1,233 @@
+rules_version = '2';
+
+// ══════════════════════════════════════════════════════════════════════════════
+// REGLAS PROPUESTAS (NO DESPLEGADAS)
+//
+// Las reglas actuales (`allow read, write: if request.auth != null` sobre todo) dejan
+// que cualquier usuario logueado lea y escriba TODO, incluso hacerse admin de una
+// propiedad ajena. Estas reglas aplican el modelo:
+//
+//   - ADMIN de una propiedad (uid en properties/{id}.admins): gestiona todo en ella.
+//   - MIEMBRO (correo en properties/{id}.allowedEmails): ve la propiedad, sus reservas,
+//     la comunidad y los gastos comunes; ve SOLO sus propias cuotas.
+//   - Cualquier otro usuario: no ve nada de la propiedad.
+//
+// Probarlas ANTES de desplegar:  ver rules-tests/README.md
+// ══════════════════════════════════════════════════════════════════════════════
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ───────────────────────── helpers ─────────────────────────
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // El correo del token (Google) en minúsculas. Exigimos email verificado porque la
+    // pertenencia a una propiedad se decide POR CORREO.
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function emailVerified() {
+      return signedIn() && request.auth.token.email_verified == true;
+    }
+
+    function propertyPath(pid) {
+      return /databases/$(database)/documents/properties/$(pid);
+    }
+
+    function isAdminOf(pid) {
+      return signedIn()
+        && exists(propertyPath(pid))
+        && request.auth.uid in get(propertyPath(pid)).data.admins;
+    }
+
+    function isMemberOf(pid) {
+      return isAdminOf(pid)
+        || (emailVerified()
+            && exists(propertyPath(pid))
+            && myEmail() in get(propertyPath(pid)).data.allowedEmails);
+    }
+
+    // ───────────────────────── users ─────────────────────────
+    // Lectura abierta a usuarios logueados: la app resuelve nombres/fotos/correos de
+    // otros usuarios (reservas, comunidad, gastos). LIMITACIÓN CONOCIDA: un usuario
+    // logueado puede listar los correos de todos los usuarios. Cerrarlo exige
+    // rediseñar esas consultas (p. ej. guardar nombre y foto denormalizados).
+    match /users/{uid} {
+      allow read: if signedIn();
+
+      // Solo el propio usuario, y siempre como 'member': el rol global no se puede
+      // auto-asignar.
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role'])
+        && request.resource.data.uid == uid
+        && request.resource.data.role == 'member'
+        && request.resource.data.email == myEmail();
+
+      // Solo nombre y foto (lo que edita el Perfil). No se puede tocar role/uid/email.
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL']);
+
+      allow delete: if false;
+    }
+
+    // ───────────────────────── properties ─────────────────────────
+    // Incluye `settings` (tarifas y datos bancarios): los miembros los necesitan para
+    // reservar y pagar. Las consultas por array-contains de getUserProperties cumplen
+    // exactamente estas condiciones.
+    match /properties/{pid} {
+      allow read: if signedIn()
+        && (request.auth.uid in resource.data.admins
+            || (emailVerified() && myEmail() in resource.data.allowedEmails));
+
+      // Quien crea una propiedad queda como único admin y único miembro.
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.admins == [request.auth.uid]
+        && request.resource.data.allowedEmails == [myEmail()];
+
+      // Solo admins editan (miembros, admins, tarifas, datos bancarios). El dueño es inmutable.
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.admins
+        && request.resource.data.ownerId == resource.data.ownerId;
+
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // ───────────────────────── bookings ─────────────────────────
+    match /bookings/{id} {
+      // El dueño de la reserva, o cualquier miembro de la propiedad (necesitan ver el calendario).
+      allow read: if signedIn()
+        && (resource.data.userId == request.auth.uid
+            || isMemberOf(resource.data.propertyId));
+
+      // Un miembro solo crea reservas PROPIAS y siempre quedan pendientes.
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && isMemberOf(request.resource.data.propertyId);
+
+      // Admin: aprueba/rechaza/edita. Dueño: edita lo suyo, pero vuelve a 'pending'
+      // (no puede auto-confirmarse) y no puede mover la reserva a otra propiedad/usuario.
+      allow update: if signedIn()
+        && (isAdminOf(resource.data.propertyId)
+            || (resource.data.userId == request.auth.uid
+                && request.resource.data.userId == resource.data.userId
+                && request.resource.data.propertyId == resource.data.propertyId
+                && request.resource.data.status == 'pending'));
+
+      allow delete: if signedIn()
+        && (resource.data.userId == request.auth.uid
+            || isAdminOf(resource.data.propertyId));
+    }
+
+    // ───────────────────────── notifications ─────────────────────────
+    match /notifications/{id} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+
+      // El cliente crea avisos para OTROS usuarios (admins, miembros). LIMITACIÓN
+      // CONOCIDA: cualquier usuario logueado puede crear notificaciones para cualquiera.
+      // El cierre real exige moverlas a una Cloud Function.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['userId', 'type', 'data', 'isRead', 'createdAt'])
+        && request.resource.data.userId is string
+        && request.resource.data.isRead == false;
+
+      // El destinatario solo puede marcarla como leída.
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
+
+      allow delete: if false;
+    }
+
+    // ───────────────────────── comunidad ─────────────────────────
+    match /communityTopics/{id} {
+      allow read: if signedIn() && isMemberOf(resource.data.propertyId);
+
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.commentsCount == 0
+        && request.resource.data.pinned == false
+        && isMemberOf(request.resource.data.propertyId);
+
+      // Admin: destacar/editar. Cualquier miembro: solo el contador de comentarios.
+      allow update: if signedIn()
+        && (isAdminOf(resource.data.propertyId)
+            || (isMemberOf(resource.data.propertyId)
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentsCount'])));
+
+      allow delete: if signedIn()
+        && (resource.data.userId == request.auth.uid
+            || isAdminOf(resource.data.propertyId));
+    }
+
+    match /communityComments/{id} {
+      allow read: if signedIn()
+        && isMemberOf(get(/databases/$(database)/documents/communityTopics/$(resource.data.topicId)).data.propertyId);
+
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && isMemberOf(get(/databases/$(database)/documents/communityTopics/$(request.resource.data.topicId)).data.propertyId);
+
+      // Autor del comentario, admin de la propiedad, o autor del tema (el borrado en
+      // cascada de un tema elimina comentarios ajenos).
+      allow delete: if signedIn()
+        && (resource.data.userId == request.auth.uid
+            || get(/databases/$(database)/documents/communityTopics/$(resource.data.topicId)).data.userId == request.auth.uid
+            || isAdminOf(get(/databases/$(database)/documents/communityTopics/$(resource.data.topicId)).data.propertyId));
+
+      allow update: if false;
+    }
+
+    // ───────────────────────── gastos comunes (transparentes) ─────────────────────────
+    match /sharedExpenses/{id} {
+      allow read: if signedIn() && isMemberOf(resource.data.propertyId);
+      allow create: if signedIn() && isAdminOf(request.resource.data.propertyId);
+      allow update, delete: if signedIn() && isAdminOf(resource.data.propertyId);
+    }
+
+    // ───────────────────────── estructura de cuotas (PRIVADA) ─────────────────────────
+    // Tags (% variable / cuota fija) y asignación por miembro: solo admins.
+    // Un miembro puede leer su PROPIA asignación, nada más.
+    match /memberTags/{id} {
+      allow read: if signedIn() && isAdminOf(resource.data.propertyId);
+      allow create: if signedIn() && isAdminOf(request.resource.data.propertyId);
+      allow update, delete: if signedIn() && isAdminOf(resource.data.propertyId);
+    }
+
+    match /memberShares/{id} {
+      allow read: if signedIn()
+        && (isAdminOf(resource.data.propertyId)
+            || (emailVerified() && resource.data.memberEmail == myEmail()));
+      allow create: if signedIn() && isAdminOf(request.resource.data.propertyId);
+      allow update, delete: if signedIn() && isAdminOf(resource.data.propertyId);
+    }
+
+    // ───────────────────────── caja y cuotas por miembro ─────────────────────────
+    match /propertyPayments/{id} {
+      // Admin: todo. Miembro: SOLO sus propias cuotas (campo memberEmail).
+      allow read: if signedIn()
+        && (isAdminOf(resource.data.propertyId)
+            || (emailVerified() && resource.data.memberEmail == myEmail()));
+
+      allow create: if signedIn() && isAdminOf(request.resource.data.propertyId);
+      allow delete: if signedIn() && isAdminOf(resource.data.propertyId);
+
+      allow update: if signedIn()
+        && (isAdminOf(resource.data.propertyId)
+            // "Ya pagué": el miembro SOLO puede registrar el aviso (y su comprobante) en
+            // su propia cuota todavía impaga. No puede tocar monto, estado ni fechas.
+            || (emailVerified()
+                && resource.data.memberEmail == myEmail()
+                && !('paidDate' in resource.data)
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reportedPaidAt', 'proofPath', 'updatedAt'])
+                && request.resource.data.reportedPaidAt is timestamp
+                && (!('proofPath' in request.resource.data)
+                    || request.resource.data.proofPath.matches('proofs/' + resource.data.propertyId + '/' + request.auth.uid + '/.*'))));
+    }
+  }
+}

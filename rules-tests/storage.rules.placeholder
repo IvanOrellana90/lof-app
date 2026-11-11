@@ -1,0 +1,10 @@
+rules_version = '2';
+// Solo para que el emulador arranque (la CLI exige un archivo dentro del proyecto).
+// Los tests cargan las reglas REALES (../storage.rules.proposed) por API.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

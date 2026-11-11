@@ -1,0 +1,69 @@
+rules_version = '2';
+
+// ══════════════════════════════════════════════════════════════════════════════
+// REGLAS DE STORAGE PROPUESTAS (NO DESPLEGADAS)
+//
+//   profiles/{uid}/{archivo}                       foto de perfil
+//   proofs/{propertyId}/{uid}/{archivo}            comprobante de pago de un miembro
+//
+// Los comprobantes son datos bancarios: los lee solo quien los subió y los admins de
+// la propiedad. Por eso la app guarda la RUTA (proofPath) y no la URL de descarga: la
+// URL con token funciona para cualquiera que la tenga y saltaría estas reglas.
+//
+// OJO: usa firestore.get(), así que al desplegar la CLI pedirá otorgar a Storage el
+// rol de lectura sobre Firestore ("Firebase Rules Firestore Service Agent"). Aceptar.
+// ══════════════════════════════════════════════════════════════════════════════
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function propertyData(propertyId) {
+      return firestore.get(/databases/(default)/documents/properties/$(propertyId)).data;
+    }
+
+    function isAdminOf(propertyId) {
+      return request.auth.uid in propertyData(propertyId).admins;
+    }
+
+    function isMemberOf(propertyId) {
+      return isAdminOf(propertyId)
+        || (request.auth.token.email_verified == true
+            && request.auth.token.email.lower() in propertyData(propertyId).allowedEmails);
+    }
+
+    // Foto de perfil: cualquiera logueado la ve; solo el dueño la escribe (imagen, < 2 MB,
+    // el mismo límite que valida Profile.tsx).
+    match /profiles/{uid}/{file} {
+      allow read: if signedIn();
+      allow write: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.contentType.matches('image/.*')
+        && request.resource.size < 2 * 1024 * 1024;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Comprobante de pago: lo sube un miembro de la propiedad en SU carpeta (uid en la
+    // ruta), imagen o PDF < 5 MB. Lo leen el autor y los admins. Es evidencia: no se
+    // edita ni se borra.
+    match /proofs/{propertyId}/{uid}/{file} {
+      allow read: if signedIn()
+        && (request.auth.uid == uid || isAdminOf(propertyId));
+
+      // `resource == null`: solo si NO existe ya un objeto en esa ruta. Sin esto, subir otro
+      // archivo a la misma ruta pasaba por `create` y permitía reemplazar la evidencia
+      // (lo detectó el test "no puede reemplazarlo").
+      allow create: if signedIn()
+        && resource == null
+        && request.auth.uid == uid
+        && isMemberOf(propertyId)
+        && request.resource.size < 5 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*')
+            || request.resource.contentType == 'application/pdf');
+
+      allow update, delete: if false;
+    }
+  }
+}
