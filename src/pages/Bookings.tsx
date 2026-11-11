@@ -16,7 +16,6 @@ import {
   Check,
   Ban,
   Trash2,
-  AlertCircle,
   Download
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -34,6 +33,7 @@ import {
 } from '../services/bookingService';
 import { checkPropertyAdmin } from '../services/propertyService';
 import BookingDetailModal from '../components/BookingDetailModal';
+import ConfirmationModal, { type ConfirmationType } from '../components/ui/ConfirmationModal';
 
 const Bookings = () => {
   const { user } = useAuth();
@@ -55,7 +55,23 @@ const Bookings = () => {
 
   // Nuevo: Estados para edición
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
-  const [bookingToDelete, setBookingToDelete] = useState<Booking | null>(null);
+
+  // Confirma modal state
+  const [confirmModal, setConfirmModal] = useState<{
+    isOpen: boolean;
+    title: string;
+    description: string;
+    onConfirm: () => void;
+    type: ConfirmationType;
+    confirmLabel?: string;
+  }>({
+    isOpen: false,
+    title: '',
+    description: '',
+    onConfirm: () => { },
+    type: 'warning'
+  });
+
 
   const { settings, loading: loadingSettings } = useSettings();
 
@@ -232,46 +248,74 @@ const Bookings = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleEditConfirm = (booking: Booking) => {
+    setConfirmModal({
+      isOpen: true,
+      title: '¿Editar reserva?',
+      description: 'Serás llevado al formulario para modificar los detalles de la reserva.',
+      type: 'question',
+      confirmLabel: 'Editar',
+      onConfirm: () => {
+        handleEditInit(booking);
+        setConfirmModal(prev => ({ ...prev, isOpen: false }));
+      }
+    });
+  };
+
   // --- ACCIÓN 2: ADMINISTRAR (APROBAR/RECHAZAR) ---
   const handleStatusChange = async (id: string, newStatus: 'confirmed' | 'rejected') => {
-    const toastId = toast.loading(strings.bookings.processing, { id: "status-update" });
+    const isApprove = newStatus === 'confirmed';
 
-    const res = await updateBookingStatus(id, newStatus);
+    setConfirmModal({
+      isOpen: true,
+      title: isApprove ? strings.bookings.btnApprove : strings.bookings.btnReject,
+      description: isApprove
+        ? '¿Estás seguro de que deseas aprobar esta reserva?'
+        : '¿Estás seguro de que deseas rechazar esta reserva?',
+      type: isApprove ? 'info' : 'warning',
+      confirmLabel: isApprove ? 'Aprobar' : 'Rechazar',
+      onConfirm: async () => {
+        setConfirmModal(prev => ({ ...prev, isOpen: false }));
+        const toastId = toast.loading(strings.bookings.processing, { id: "status-update" });
+        const res = await updateBookingStatus(id, newStatus);
+        toast.dismiss(toastId);
 
-    toast.dismiss(toastId);
-
-    if (res.success) {
-      if (newStatus === 'confirmed') {
-        toast.success(strings.bookings.toastApproved, { description: strings.bookings.toastApprovedDesc });
-      } else {
-        toast.info(strings.bookings.toastRejected, { description: strings.bookings.toastRejectedDesc });
+        if (res.success) {
+          if (newStatus === 'confirmed') {
+            toast.success(strings.bookings.toastApproved, { description: strings.bookings.toastApprovedDesc });
+          } else {
+            toast.info(strings.bookings.toastRejected, { description: strings.bookings.toastRejectedDesc });
+          }
+          loadData();
+        } else {
+          toast.error(strings.bookings.toastError);
+        }
       }
-      loadData(); // Recargar para ver cambios
-    } else {
-      toast.error(strings.bookings.toastError);
-    }
+    });
   };
 
   const handleDeleteBooking = (booking: Booking) => {
-    setBookingToDelete(booking);
-  };
+    setConfirmModal({
+      isOpen: true,
+      title: strings.bookings.deleteConfirmTitle,
+      description: strings.bookings.deleteConfirmDesc,
+      type: 'danger',
+      confirmLabel: strings.common?.delete || 'Eliminar',
+      onConfirm: async () => {
+        setConfirmModal(prev => ({ ...prev, isOpen: false }));
+        const id = booking.id;
+        const toastId = toast.loading(strings.bookings.processing);
+        const res = await deleteBooking(id);
+        toast.dismiss(toastId);
 
-  const confirmDeleteBooking = async () => {
-    if (!bookingToDelete) return;
-
-    const id = bookingToDelete.id;
-    setBookingToDelete(null); // Cerramos el modal inmediatamente
-
-    const toastId = toast.loading(strings.bookings.processing);
-    const res = await deleteBooking(id);
-    toast.dismiss(toastId);
-
-    if (res.success) {
-      toast.success(strings.bookings.toastDeleted);
-      loadData();
-    } else {
-      toast.error(strings.bookings.toastDeleteError);
-    }
+        if (res.success) {
+          toast.success(strings.bookings.toastDeleted);
+          loadData();
+        } else {
+          toast.error(strings.bookings.toastDeleteError);
+        }
+      }
+    });
   };
 
   // --- ACCIÓN 3: EXPORTAR A EXCEL ---
@@ -464,27 +508,27 @@ const Bookings = () => {
                     </div>
                   </div>
                 );
-                };
+              };
 
-                return (
-                  <div className="space-y-6">
-                    {upcoming.length > 0 && (
-                      <div className="space-y-3">
-                        <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.1em] px-1">
-                          {strings.bookings.upcoming}
-                        </h4>
-                        {upcoming.map(renderBookingCard)}
-                      </div>
-                    )}
+              return (
+                <div className="space-y-6">
+                  {upcoming.length > 0 && (
+                    <div className="space-y-3">
+                      <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.1em] px-1">
+                        {strings.bookings.upcoming}
+                      </h4>
+                      {upcoming.map(renderBookingCard)}
+                    </div>
+                  )}
 
-                    {past.length > 0 && (
-                      <div className="space-y-3">
-                        <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.1em] px-1 pt-2">
-                          {strings.bookings.past}
-                        </h4>
-                        {past.map(renderBookingCard)}
-                      </div>
-                    )}
+                  {past.length > 0 && (
+                    <div className="space-y-3">
+                      <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.1em] px-1 pt-2">
+                        {strings.bookings.past}
+                      </h4>
+                      {past.map(renderBookingCard)}
+                    </div>
+                  )}
                 </div>
               );
             })()}
@@ -689,46 +733,20 @@ const Bookings = () => {
         <BookingDetailModal
           booking={selectedBooking}
           onClose={() => setSelectedBooking(null)}
-          onEdit={handleEditInit}
+          onEdit={handleEditConfirm}
         />
       )}
 
-      {/* Modal de Confirmación de Eliminación */}
-      {bookingToDelete && (
-        <div className="fixed inset-0 bg-black/60 z-[120] flex items-center justify-center p-4 backdrop-blur-sm">
-          <div
-            className="bg-white rounded-3xl w-full max-w-sm overflow-hidden animate-in fade-in zoom-in duration-200 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="p-8 text-center">
-              <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-6">
-                <AlertCircle size={32} />
-              </div>
-              <h3 className="text-xl font-bold text-slate-900 mb-2">
-                {strings.bookings.deleteConfirmTitle}
-              </h3>
-              <p className="text-slate-500 text-sm mb-8">
-                {strings.bookings.deleteConfirmDesc}
-              </p>
+      <ConfirmationModal
+        isOpen={confirmModal.isOpen}
+        title={confirmModal.title}
+        description={confirmModal.description}
+        type={confirmModal.type}
+        confirmLabel={confirmModal.confirmLabel}
+        onClose={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
+        onConfirm={confirmModal.onConfirm}
+      />
 
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  onClick={() => setBookingToDelete(null)}
-                  className="py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold transition-colors"
-                >
-                  {strings.common?.cancel || 'Cancelar'}
-                </button>
-                <button
-                  onClick={confirmDeleteBooking}
-                  className="py-3 px-4 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold transition-all shadow-lg shadow-red-500/30"
-                >
-                  {strings.common?.delete || 'Eliminar'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
