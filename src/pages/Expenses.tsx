@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
-import { Plus, Tag, Receipt, Home, DollarSign, CreditCard, Wallet, ChevronRight, Download } from 'lucide-react';
+import { Plus, Tag, Receipt, Home, DollarSign, Wallet, ChevronRight, Download } from 'lucide-react';
 
 import { useLanguage } from '../context/LanguageContext';
 import { usePropertyContext } from '../context/PropertyContext';
@@ -317,12 +317,6 @@ const Expenses = () => {
 
         {isAdmin && (
           <div className="flex gap-3 flex-wrap">
-            <Link
-              to={`/property/${propertyId}/payments`}
-              className="flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 font-semibold text-sm transition-all shadow-sm"
-            >
-              <CreditCard size={16} className="text-lof-600" /> {strings.nav.payments}
-            </Link>
             <button
               type="button"
               onClick={() => setShowTags(true)}

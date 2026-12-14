@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   Home, Calendar, Wallet, LogOut, User as UserIcon, LayoutDashboard, Bell,
-  CheckCheck, MessageSquare, ShieldCheck, ChevronDown, CreditCard, Settings, Receipt,
+  CheckCheck, MessageSquare, ShieldCheck, ChevronDown, Settings, Receipt,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -60,7 +60,7 @@ const Navbar = () => {
   ];
 
   const adminActive =
-    isCurrent(`${base}/payments`) || isCurrent(`${base}/settings`) || (isAdmin && onExpenses);
+    isCurrent(`${base}/settings`) || (isAdmin && onExpenses);
 
   return (
     <>
@@ -115,14 +115,6 @@ const Navbar = () => {
                             className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-lof-600"
                           >
                             <Receipt size={16} /> {strings.nav.houseExpenses}
-                          </Link>
-                          <Link
-                            to={`${base}/payments`}
-                            role="menuitem"
-                            onClick={() => setIsAdminOpen(false)}
-                            className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-lof-600"
-                          >
-                            <CreditCard size={16} /> {strings.nav.payments}
                           </Link>
                           <Link
                             to={`${base}/settings`}
