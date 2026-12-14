@@ -70,7 +70,7 @@ const MyAccount = () => {
                 <div className="flex items-end justify-between gap-3 mt-2">
                   <div>
                     <p className="text-sm text-slate-600">{state === 'paid' ? a.total : a.youOwe}</p>
-                    <p className="text-4xl font-bold text-slate-900 tabular-nums">{formatCLP(current.amount)}</p>
+                    <p className="figure text-5xl text-slate-900">{formatCLP(current.amount)}</p>
                   </div>
                   <StatementBadge state={state} />
                 </div>

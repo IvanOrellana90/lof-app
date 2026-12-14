@@ -2,6 +2,55 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  @apply bg-slate-50 text-slate-900;
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+  }
+
+  /* Young Serif solo existe en peso 400: sin esto el navegador inventa una negrita fea. */
+  h1,
+  .font-display {
+    font-family: theme('fontFamily.display');
+    font-synthesis: none;
+    letter-spacing: -0.01em;
+  }
+
+  h1 {
+    font-weight: 400;
+  }
+
+  /* Foco visible y coherente con la marca en todo lo interactivo. */
+  :focus-visible {
+    outline: 2px solid theme('colors.lof.500');
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: theme('colors.lof.200');
+  }
+}
+
+@layer utilities {
+  /* Cifras de dinero: alineadas en columnas. */
+  .figure {
+    font-family: theme('fontFamily.display');
+    font-synthesis: none;
+    font-variant-numeric: lining-nums tabular-nums;
+    letter-spacing: -0.015em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

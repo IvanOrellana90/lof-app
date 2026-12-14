@@ -61,9 +61,9 @@ const HouseStatus = ({ bookings, loading }: HouseStatusProps) => {
       ? t.freeUntil(formatShortDate(upcoming[0].startDate, language))
       : strings.home.nobodyHome;
 
-  // Estado: disponible = success, ocupada = marca (informativo, NO es un error).
+  // Estado: disponible = success; ocupada = brasa (el punto naranja del logo: "pasa ahora").
   const tone = current
-    ? { bg: 'bg-lof-50', dot: 'bg-lof-500' }
+    ? { bg: 'bg-ember-400/10', dot: 'bg-ember-500' }
     : { bg: 'bg-success-50', dot: 'bg-success-500' };
 
   const headerContent = (
@@ -78,7 +78,7 @@ const HouseStatus = ({ bookings, loading }: HouseStatusProps) => {
           )}
           <span className={`relative inline-flex h-3 w-3 rounded-full ${tone.dot}`} />
         </span>
-        <h2 className="text-2xl font-bold text-slate-900">
+        <h2 className="font-display text-3xl text-slate-900">
           {current ? t.occupied : t.available}
         </h2>
       </div>
