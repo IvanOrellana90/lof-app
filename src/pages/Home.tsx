@@ -31,7 +31,7 @@ const Home = () => {
   const email = user?.email;
 
   // Una única consulta de reservas para HouseStatus y AttentionCard.
-  const { data: bookings, loading: loadingBookings } = useAsyncData<Booking[]>(
+  const { data: bookings, loading: loadingBookings, reload: reloadBookings } = useAsyncData<Booking[]>(
     () => (propertyId ? getBookings(propertyId) : Promise.resolve([])),
     [propertyId]
   );
@@ -74,6 +74,7 @@ const Home = () => {
               isAdmin={isAdmin}
               myStatements={myStatements ?? []}
               paymentsToConfirm={paymentsToConfirm}
+              onBookingUpdated={reloadBookings}
             />
           )}
         </div>

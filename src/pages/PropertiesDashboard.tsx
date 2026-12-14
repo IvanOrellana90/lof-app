@@ -4,7 +4,9 @@ import { useAuth } from '../context/AuthContext';
 import { createProperty, getUserProperties, type Property } from '../services/propertyService';
 import { getUserBookings, type Booking } from '../services/bookingService';
 import { getUserStatements } from '../services/paymentsService';
-import { Plus, Home, Loader2, ArrowRight, Calendar, Edit2, Receipt, Wallet, CalendarCheck, CheckCircle2 } from 'lucide-react';
+import { Plus, Home, Loader2, ArrowRight, Calendar, Edit2, Receipt, Wallet, CalendarCheck, CheckCircle2, MessageSquareHeart } from 'lucide-react';
+import { canCloseStay } from '../features/bookings/stay';
+import StayFeedbackSheet from '../features/bookings/StayFeedbackSheet';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { toast } from 'sonner';
@@ -25,6 +27,7 @@ const PropertiesDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [newPropName, setNewPropName] = useState("");
+  const [closingStay, setClosingStay] = useState<Booking | null>(null);
 
   useEffect(() => {
     if (user?.uid) {
@@ -115,8 +118,9 @@ const PropertiesDashboard = () => {
 
         {/* Header */}
         <div className="mb-6">
-          <h1 className="text-3xl font-bold text-slate-900">{strings.dashboard.title}</h1>
-          <p className="text-slate-600">{strings.dashboard.welcome}, {user?.displayName}</p>
+          <h1 className="text-3xl md:text-4xl text-slate-900">
+            {strings.dashboard.greeting(user?.displayName?.split(' ')[0] ?? '')}
+          </h1>
         </div>
 
         {/* Resumen personal: responde "¿cuánto debo?" y "¿cuándo voy?" de un vistazo */}
@@ -177,6 +181,7 @@ const PropertiesDashboard = () => {
         )}
 
         {/* Lista de Propiedades */}
+        <h2 className="text-2xl font-bold text-slate-900 mb-4">{strings.dashboard.title}</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
 
           {/* Cards: Propiedades Existentes */}
@@ -299,6 +304,21 @@ const PropertiesDashboard = () => {
                         <span className="text-slate-500">{booking.adults} {strings.bookings.adultsLabel}, {booking.children} {strings.bookings.childrenLabel}</span>
                         <span className="font-bold text-lof-600">{formatCLP(booking.totalCost)}</span>
                       </div>
+
+                      {canCloseStay(booking, user?.uid) && (
+                        <button
+                          type="button"
+                          onClick={() => setClosingStay(booking)}
+                          className="mt-4 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-lof-600 hover:bg-lof-700 text-white text-sm font-bold transition-colors"
+                        >
+                          <MessageSquareHeart size={16} /> {strings.stay.cta}
+                        </button>
+                      )}
+                      {booking.feedback && (
+                        <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-success-700">
+                          <CheckCircle2 size={14} /> {strings.stay.closed}
+                        </p>
+                      )}
                     </div>
                   );
                 })}
@@ -348,6 +368,18 @@ const PropertiesDashboard = () => {
         </div>
 
       </div>
+
+      {closingStay && (
+        <StayFeedbackSheet
+          key={closingStay.id}
+          booking={closingStay}
+          onClose={() => setClosingStay(null)}
+          onSaved={() => {
+            setClosingStay(null);
+            loadData();
+          }}
+        />
+      )}
     </div>
   );
 };

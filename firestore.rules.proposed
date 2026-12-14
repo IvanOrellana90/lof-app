@@ -117,7 +117,18 @@ service cloud.firestore {
             || (resource.data.userId == request.auth.uid
                 && request.resource.data.userId == resource.data.userId
                 && request.resource.data.propertyId == resource.data.propertyId
-                && request.resource.data.status == 'pending'));
+                && request.resource.data.status == 'pending')
+            // Cierre de estadía: el dueño de una reserva CONFIRMADA y ya TERMINADA puede agregar
+            // `feedback` una sola vez y no tocar nada más (ni estado, ni costo, ni fechas).
+            || (resource.data.userId == request.auth.uid
+                && resource.data.status == 'confirmed'
+                && resource.data.endDate < request.time
+                && !('feedback' in resource.data)
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['feedback'])
+                && request.resource.data.feedback.keys().hasOnly(['mood', 'comment', 'submittedAt'])
+                && request.resource.data.feedback.mood in ['great', 'ok', 'issues']
+                && request.resource.data.feedback.comment is string
+                && request.resource.data.feedback.comment.size() <= 1000));
 
       allow delete: if signedIn()
         && (resource.data.userId == request.auth.uid
@@ -188,6 +199,17 @@ service cloud.firestore {
       allow read: if signedIn() && isMemberOf(resource.data.propertyId);
       allow create: if signedIn() && isAdminOf(request.resource.data.propertyId);
       allow update, delete: if signedIn() && isAdminOf(resource.data.propertyId);
+    }
+
+    // ───────────────────────── contactos útiles ─────────────────────────
+    // Lavandería, gasfíter, médico… Los miembros los ven; solo los admins los editan.
+    match /propertyContacts/{id} {
+      allow read: if signedIn() && isMemberOf(resource.data.propertyId);
+      allow create: if signedIn() && isAdminOf(request.resource.data.propertyId);
+      allow update: if signedIn()
+        && isAdminOf(resource.data.propertyId)
+        && request.resource.data.propertyId == resource.data.propertyId;
+      allow delete: if signedIn() && isAdminOf(resource.data.propertyId);
     }
 
     // ───────────────────────── estructura de cuotas (PRIVADA) ─────────────────────────

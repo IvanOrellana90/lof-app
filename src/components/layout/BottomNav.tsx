@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Calendar, Wallet, MessageSquare, MoreHorizontal,
-  Settings, Home, User as UserIcon, LogOut, Receipt,
+  Settings, Home, BookUser, User as UserIcon, LogOut, Receipt,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -34,7 +34,7 @@ const BottomNav = ({ propertyId }: { propertyId: string }) => {
   ];
 
   const moreActive =
-    isCurrent(`${base}/expenses`) || isCurrent(`${base}/settings`);
+    isCurrent(`${base}/expenses`) || isCurrent(`${base}/contacts`) || isCurrent(`${base}/settings`);
 
   const tabClass = (active: boolean) =>
     `flex-1 flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold transition-colors ${active ? 'text-lof-600' : 'text-slate-500'
@@ -63,6 +63,9 @@ const BottomNav = ({ propertyId }: { propertyId: string }) => {
         >
           <Link to={`${base}/expenses`} role="menuitem" onClick={() => setMoreOpen(false)} className={sheetLink}>
             <Receipt size={18} className="text-lof-600" /> {strings.nav.houseExpenses}
+          </Link>
+          <Link to={`${base}/contacts`} role="menuitem" onClick={() => setMoreOpen(false)} className={sheetLink}>
+            <BookUser size={18} className="text-lof-600" /> {strings.nav.contacts}
           </Link>
 
           {isAdmin && (

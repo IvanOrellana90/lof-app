@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   Home, Calendar, Wallet, LogOut, User as UserIcon, LayoutDashboard, Bell,
-  CheckCheck, MessageSquare, ShieldCheck, ChevronDown, Settings, Receipt,
+  CheckCheck, MessageSquare, BookUser, ShieldCheck, ChevronDown, Settings, Receipt,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -57,6 +57,7 @@ const Navbar = () => {
     { to: `${base}/bookings`, label: strings.nav.bookings, icon: Calendar, active: isCurrent(`${base}/bookings`) },
     { to: `${base}/account`, label: strings.nav.account, icon: Wallet, active: isCurrent(`${base}/account`) || (!isAdmin && onExpenses) },
     { to: `${base}/community`, label: strings.nav.community, icon: MessageSquare, active: isCurrent(`${base}/community`) },
+    { to: `${base}/contacts`, label: strings.nav.contacts, icon: BookUser, active: isCurrent(`${base}/contacts`) },
   ];
 
   const adminActive =
@@ -88,8 +89,8 @@ const Navbar = () => {
               {isInsideProperty && (
                 <>
                   {propertyLinks.map(({ to, label, icon: Icon, active }) => (
-                    <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={linkClass(active)}>
-                      <Icon size={16} /> {label}
+                    <Link key={to} to={to} title={label} aria-label={label} aria-current={active ? 'page' : undefined} className={linkClass(active)}>
+                      <Icon size={16} /> <span className="hidden lg:inline">{label}</span>
                     </Link>
                   ))}
 
@@ -102,7 +103,7 @@ const Navbar = () => {
                         aria-expanded={isAdminOpen}
                         className={linkClass(adminActive || isAdminOpen)}
                       >
-                        <ShieldCheck size={16} /> {strings.nav.adminSection}
+                        <ShieldCheck size={16} /> <span className="hidden lg:inline">{strings.nav.adminSection}</span>
                         <ChevronDown size={14} className={`transition-transform ${isAdminOpen ? 'rotate-180' : ''}`} />
                       </button>
 

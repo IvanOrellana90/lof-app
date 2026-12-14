@@ -1,10 +1,11 @@
-import { X, Users, Baby, Calendar, Receipt, Info, Tag, Pencil } from 'lucide-react';
+import { X, Users, Baby, Calendar, Receipt, Info, Tag, Pencil, MessageSquareHeart } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { type Booking } from '../services/bookingService';
 import { useLanguage } from '../context/LanguageContext';
 import { useSettings } from '../context/SettingsContext';
+import { usePropertyContext } from '../context/PropertyContext';
 
 interface BookingDetailModalProps {
   booking: Booking;
@@ -18,6 +19,7 @@ const BookingDetailModal = ({ booking, onClose, onEdit }: BookingDetailModalProp
   const { settings } = useSettings();
 
   const isOwner = user?.uid === booking.userId;
+  const isAdmin = !!usePropertyContext()?.isAdmin;
   const locale = language === 'es' ? es : undefined;
   const d = strings.bookings.details;
 
@@ -155,6 +157,24 @@ const BookingDetailModal = ({ booking, onClose, onEdit }: BookingDetailModalProp
               </div>
             </div>
           </div>
+
+          {/* Cierre de estadía: solo el dueño y los admins (en la UI; ver nota en docs sobre reglas). */}
+          {booking.feedback && (isOwner || isAdmin) && (
+            <div className="space-y-2">
+              <p className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <MessageSquareHeart size={18} className="text-lof-600" />
+                {strings.stay.feedbackTitle}
+              </p>
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                <p className={`text-sm font-bold ${booking.feedback.mood === 'great' ? 'text-success-700' : booking.feedback.mood === 'ok' ? 'text-warning-700' : 'text-danger-700'}`}>
+                  {strings.stay.moods[booking.feedback.mood]}
+                </p>
+                <p className="text-sm text-slate-600 mt-1 whitespace-pre-line">
+                  {booking.feedback.comment || strings.stay.noComment}
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Acciones para el dueño */}
           {isOwner && onEdit && (

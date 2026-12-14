@@ -21,6 +21,7 @@ import StatementsAutoSync from './features/account/StatementsAutoSync';
 // Placeholders temporales para las otras páginas
 import Expenses from './pages/Expenses';
 import Community from './pages/Community';
+import Contacts from './pages/Contacts';
 
 const PrivateRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
@@ -58,6 +59,7 @@ const PropertyShell = () => {
               <Route path="account" element={<Account />} />
               <Route path="expenses" element={<Expenses />} />
               <Route path="community" element={<Community />} />
+              <Route path="contacts" element={<Contacts />} />
               {/* "Caja de Pagos" (/payments) desactivada por ahora: la página sigue en pages/Payments.tsx. */}
               <Route path="settings" element={
                 <PropertyGuard requireAdmin={true}>

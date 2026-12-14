@@ -16,6 +16,26 @@ import { notificationService } from './notificationService';
 import { getPropertyById } from './propertyService';
 import { type DateRange } from 'react-day-picker';
 
+export type StayMood = 'great' | 'ok' | 'issues';
+
+/** Cierre de la estadía: lo que el huésped cuenta después de usar la casa. */
+export interface StayFeedback {
+  mood: StayMood;
+  comment: string;
+  submittedAt: Date;
+}
+
+const mapFeedback = (raw: unknown): StayFeedback | undefined => {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const f = raw as { mood?: StayMood; comment?: string; submittedAt?: { toDate?: () => Date } };
+  if (!f.mood) return undefined;
+  return {
+    mood: f.mood,
+    comment: f.comment ?? '',
+    submittedAt: f.submittedAt?.toDate ? f.submittedAt.toDate() : new Date(),
+  };
+};
+
 export interface Booking {
   id: string;
   propertyId: string;
@@ -29,6 +49,8 @@ export interface Booking {
   adults: number;
   children: number;
   selectedOptionalFees: string[];
+  /** Presente cuando la estadía ya se cerró. */
+  feedback?: StayFeedback;
 }
 
 // 1. Crear Reserva (AHORA RECIBE propertyId)
@@ -141,7 +163,8 @@ export const getBookings = async (propertyId: string): Promise<Booking[]> => {
         totalCost: data.totalCost || 0,
         adults: data.adults || 1,
         children: data.children || 0,
-        selectedOptionalFees: data.selectedOptionalFees || []
+        selectedOptionalFees: data.selectedOptionalFees || [],
+        feedback: mapFeedback(data.feedback),
       } as Booking;
     });
   } catch (error) {
@@ -190,7 +213,8 @@ export const getUserBookings = async (userId: string): Promise<Booking[]> => {
         totalCost: data.totalCost || 0,
         adults: data.adults || 1,
         children: data.children || 0,
-        selectedOptionalFees: data.selectedOptionalFees || []
+        selectedOptionalFees: data.selectedOptionalFees || [],
+        feedback: mapFeedback(data.feedback),
       } as Booking & { propertyName?: string };
     });
   } catch (error) {
@@ -221,6 +245,22 @@ export const updateBookingStatus = async (bookingId: string, newStatus: 'confirm
     return { success: true };
   } catch (error) {
     console.error("Error al actualizar estado:", error);
+    return { success: false, error };
+  }
+};
+
+/**
+ * Cierra la estadía con un comentario. Escribe SOLO el campo `feedback`: las reglas de
+ * Firestore dejan al dueño tocar únicamente eso en una reserva ya confirmada y terminada.
+ */
+export const submitStayFeedback = async (bookingId: string, mood: StayMood, comment: string) => {
+  try {
+    await updateDoc(doc(db, "bookings", bookingId), {
+      feedback: { mood, comment: comment.trim(), submittedAt: Timestamp.now() },
+    });
+    return { success: true };
+  } catch (error) {
+    console.error("Error al cerrar la estadía:", error);
     return { success: false, error };
   }
 };

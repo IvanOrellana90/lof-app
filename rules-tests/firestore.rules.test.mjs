@@ -202,6 +202,79 @@ describe('bookings', () => {
     await assertSucceeds(deleteDoc(doc(as('member'), 'bookings/b1')));
     await assertSucceeds(deleteDoc(doc(as('admin'), 'bookings/b2')));
   });
+
+  describe('cierre de estadía (feedback)', () => {
+    const feedback = (over = {}) => ({ mood: 'great', comment: 'Todo bien', submittedAt: Timestamp.now(), ...over });
+    const daysAgo = n => Timestamp.fromDate(new Date(Date.now() - n * 86_400_000));
+    const inDays = n => Timestamp.fromDate(new Date(Date.now() + n * 86_400_000));
+
+    beforeEach(async () => {
+      await env.withSecurityRulesDisabled(async ctx => {
+        const db = ctx.firestore();
+        const base = { propertyId: 'p1', userId: 'member1', totalCost: 1000 };
+        await setDoc(doc(db, 'bookings', 'past'), { ...base, status: 'confirmed', startDate: daysAgo(5), endDate: daysAgo(2) });
+        await setDoc(doc(db, 'bookings', 'future'), { ...base, status: 'confirmed', startDate: inDays(5), endDate: inDays(8) });
+        await setDoc(doc(db, 'bookings', 'pastPending'), { ...base, status: 'pending', startDate: daysAgo(5), endDate: daysAgo(2) });
+        await setDoc(doc(db, 'bookings', 'closed'), { ...base, status: 'confirmed', startDate: daysAgo(5), endDate: daysAgo(2), feedback: feedback() });
+      });
+    });
+
+    test('el dueño cierra una estadía confirmada y terminada', async () => {
+      await assertSucceeds(updateDoc(doc(as('member'), 'bookings/past'), { feedback: feedback() }));
+    });
+    test('no se puede cerrar antes de que termine', async () => {
+      await assertFails(updateDoc(doc(as('member'), 'bookings/future'), { feedback: feedback() }));
+    });
+    test('no se puede cerrar una reserva que no fue confirmada', async () => {
+      await assertFails(updateDoc(doc(as('member'), 'bookings/pastPending'), { feedback: feedback() }));
+    });
+    test('otro miembro no puede cerrar la estadía de alguien más', async () => {
+      await assertFails(updateDoc(doc(as('member2'), 'bookings/past'), { feedback: feedback() }));
+    });
+    test('al cerrar no se puede tocar nada más (costo, estado)', async () => {
+      await assertFails(updateDoc(doc(as('member'), 'bookings/past'), { feedback: feedback(), totalCost: 0 }));
+      await assertFails(updateDoc(doc(as('member'), 'bookings/past'), { feedback: feedback(), status: 'pending' }));
+    });
+    test('el cierre es una sola vez: no se puede reescribir', async () => {
+      await assertFails(updateDoc(doc(as('member'), 'bookings/closed'), { feedback: feedback({ comment: 'cambié de opinión' }) }));
+    });
+    test('valida el contenido: estado conocido, comentario corto, sin campos extra', async () => {
+      await assertFails(updateDoc(doc(as('member'), 'bookings/past'), { feedback: feedback({ mood: 'excelente' }) }));
+      await assertFails(updateDoc(doc(as('member'), 'bookings/past'), { feedback: feedback({ comment: 'x'.repeat(1001) }) }));
+      await assertFails(updateDoc(doc(as('member'), 'bookings/past'), { feedback: { ...feedback(), extra: 1 } }));
+    });
+  });
+});
+
+describe('contactos útiles (propertyContacts)', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+      await setDoc(doc(ctx.firestore(), 'propertyContacts', 'c1'), {
+        propertyId: 'p1', name: 'Gasfíter Juan', category: 'plumber', phone: '+56912345678',
+      });
+    });
+  });
+
+  test('un miembro ve los contactos de su propiedad (consulta real de la app)', async () => {
+    await assertSucceeds(getDocs(query(collection(as('member'), 'propertyContacts'), where('propertyId', '==', 'p1'))));
+  });
+  test('un ajeno no los ve', async () => {
+    await assertFails(getDocs(query(collection(as('outsider'), 'propertyContacts'), where('propertyId', '==', 'p1'))));
+  });
+  test('un miembro no puede crear, editar ni borrar; el admin sí', async () => {
+    const data = { propertyId: 'p1', name: 'Lavandería', category: 'laundry', phone: '+56987654321' };
+    await assertFails(addDoc(collection(as('member'), 'propertyContacts'), data));
+    await assertFails(updateDoc(doc(as('member'), 'propertyContacts/c1'), { phone: '+569' }));
+    await assertFails(deleteDoc(doc(as('member'), 'propertyContacts/c1')));
+
+    await assertSucceeds(addDoc(collection(as('admin'), 'propertyContacts'), data));
+    await assertSucceeds(updateDoc(doc(as('admin'), 'propertyContacts/c1'), { phone: '+56911111111' }));
+    await assertSucceeds(deleteDoc(doc(as('admin'), 'propertyContacts/c1')));
+  });
+  test('un admin no puede crear contactos en una propiedad ajena ni mover uno a otra', async () => {
+    await assertFails(addDoc(collection(as('admin'), 'propertyContacts'), { propertyId: 'p2', name: 'X', category: 'other', phone: '12345678' }));
+    await assertFails(updateDoc(doc(as('admin'), 'propertyContacts/c1'), { propertyId: 'p2' }));
+  });
 });
 
 describe('cuotas por miembro (propertyPayments) — "solo lo suyo, el admin ve todo"', () => {
