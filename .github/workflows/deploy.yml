@@ -1,7 +1,7 @@
 name: Deploy
 
-# Cada push a master publica la app (Firebase Hosting) y las reglas de Firestore/Storage.
-# Cloud Functions NO se despliegan acá (ver docs/deploy.md).
+# Cada push a master publica la app (Firebase Hosting) y las reglas de Firestore.
+# NO se despliegan: Cloud Functions ni reglas de Storage (ver docs/deploy.md).
 on:
   push:
     branches: [master]
@@ -59,12 +59,12 @@ jobs:
           VITE_MESSAGING_SENDER_ID: ${{ secrets.VITE_MESSAGING_SENDER_ID }}
           VITE_APP_ID: ${{ secrets.VITE_APP_ID }}
 
-      - name: Deploy hosting + rules
+      - name: Deploy hosting + Firestore rules
         run: |
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           npx --yes firebase-tools@15.40.0 deploy \
-            --only hosting,firestore:rules,storage \
+            --only hosting,firestore:rules \
             --project lof-app \
             --non-interactive
         env:
