@@ -34,6 +34,7 @@ import {
 import { checkPropertyAdmin } from '../services/propertyService';
 import BookingDetailModal from '../components/BookingDetailModal';
 import ConfirmationModal, { type ConfirmationType } from '../components/ui/ConfirmationModal';
+import PricingRules from '../features/dashboard/PricingRules';
 
 const Bookings = () => {
   const { user } = useAuth();
@@ -726,6 +727,11 @@ const Bookings = () => {
             </div>
 
           </div>
+        </div>
+
+        {/* Tarifas vigentes, a mano justo cuando se decide la reserva. En escritorio cae bajo el formulario. */}
+        <div className="lg:col-start-3">
+          <PricingRules />
         </div>
       </div>
 

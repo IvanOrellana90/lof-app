@@ -12,7 +12,6 @@ import HouseStatus from '../features/dashboard/HouseStatus';
 import AttentionCard from '../features/dashboard/AttentionCard';
 import PinnedTopics from '../features/dashboard/PinnedTopics';
 import BankCard from '../features/dashboard/BankCard';
-import PricingRules from '../features/dashboard/PricingRules';
 
 /**
  * Home de la propiedad.
@@ -82,7 +81,6 @@ const Home = () => {
         <div className="space-y-6">
           <PinnedTopics />
           <BankCard />
-          <PricingRules />
         </div>
       </div>
     </div>
