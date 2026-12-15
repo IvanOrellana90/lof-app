@@ -61,6 +61,7 @@ const Bookings = () => {
 
   // Nuevo: Estados para edición
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
+  const [changeReason, setChangeReason] = useState('');
 
   // Confirma modal state
   const [confirmModal, setConfirmModal] = useState<{
@@ -170,8 +171,22 @@ const Bookings = () => {
   }
 
   // --- LÓGICA DE PRECIOS Y CONTADORES ---
-  const PRICE_ADULT = settings.prices.adultPerDay;
-  const PRICE_CHILD = settings.prices.childPerDay;
+  // Al corregir una estadía que YA empezó se usan las tarifas del día en que se reservó (si se
+  // guardaron), no las de hoy: si no, un cambio de tarifas reprecia lo ya vivido.
+  const snapshot = editingBooking?.rateSnapshot;
+  const usingSnapshot = !!snapshot && !!editingBooking && editingBooking.startDate < new Date();
+  const PRICE_ADULT = usingSnapshot ? snapshot!.adultPerDay : settings.prices.adultPerDay;
+  const PRICE_CHILD = usingSnapshot ? snapshot!.childPerDay : settings.prices.childPerDay;
+  const activeFixedCosts = usingSnapshot
+    ? (settings.fixedCosts || [])
+        .filter(c => snapshot!.fixedCosts.some(s => s.id === c.id))
+        .map(c => {
+          const s = snapshot!.fixedCosts.find(x => x.id === c.id)!;
+          return { ...c, value: s.value, isOptional: s.isOptional };
+        })
+    : settings.fixedCosts || [];
+  // Cambiar algo ya vivido exige explicar por qué (lo ve quien aprueba).
+  const needsReason = editingBooking?.status === 'confirmed' && editingBooking.startDate < new Date();
 
   const totalDays = range?.from && range?.to ? differenceInDays(range.to, range.from) : 0;
 
@@ -182,12 +197,12 @@ const Bookings = () => {
   );
 
   // Costos fijos obligatorios
-  const mandatoryFixedCost = (settings.fixedCosts || [])
+  const mandatoryFixedCost = activeFixedCosts
     .filter(cost => !cost.isOptional)
     .reduce((sum, cost) => sum + cost.value, 0);
 
   // Costos opcionales seleccionados
-  const selectedOptionalCost = (settings.fixedCosts || [])
+  const selectedOptionalCost = activeFixedCosts
     .filter(cost => selectedOptionalIds.includes(cost.id))
     .reduce((sum, cost) => sum + cost.value, 0);
 
@@ -206,6 +221,11 @@ const Bookings = () => {
   const handleReservation = async () => {
     if (!range?.from || !range?.to || !propertyId) return;
 
+    if (needsReason && changeReason.trim().length < 5) {
+      toast.error(strings.bookings.change.reasonRequired);
+      return;
+    }
+
     setIsSubmitting(true);
     const toastId = toast.loading(strings.bookings.processing);
 
@@ -222,7 +242,8 @@ const Bookings = () => {
         counts.children,
         totalCost,
         selectedOptionalIds,
-        { uid: user!.uid, name: user!.displayName || 'Usuario' }
+        { uid: user!.uid, name: user!.displayName || 'Usuario' },
+        needsReason ? changeReason : undefined
       );
     } else if (editingBooking) {
       result = await updateBooking(
@@ -241,7 +262,12 @@ const Bookings = () => {
         counts.children,
         totalCost,
         { uid: user!.uid, name: user!.displayName || 'Usuario' },
-        selectedOptionalIds
+        selectedOptionalIds,
+        {
+          adultPerDay: settings.prices.adultPerDay,
+          childPerDay: settings.prices.childPerDay,
+          fixedCosts: (settings.fixedCosts || []).map(c => ({ id: c.id, value: c.value, isOptional: !!c.isOptional })),
+        }
       );
     }
 
@@ -263,6 +289,7 @@ const Bookings = () => {
       setCounts({ adults: 1, children: 0 });
       setSelectedOptionalIds([]);
       setEditingBooking(null);
+      setChangeReason('');
       loadData();
     } else {
       toast.error("Error", {
@@ -274,6 +301,7 @@ const Bookings = () => {
 
   const handleEditInit = (booking: Booking) => {
     setEditingBooking(booking);
+    setChangeReason('');
     // Si ya hay una solicitud en revisión, se edita ESA propuesta (no los valores aprobados).
     const source = booking.pendingChange ?? booking;
     setRange({ from: source.startDate, to: source.endDate });
@@ -340,7 +368,7 @@ const Bookings = () => {
       confirmLabel: approve ? strings.bookings.btnApprove : strings.bookings.btnReject,
       onConfirm: async () => {
         setConfirmModal(prev => ({ ...prev, isOpen: false }));
-        const res = await resolveBookingChange(booking.id, approve);
+        const res = await resolveBookingChange(booking.id, approve, user?.displayName || 'Admin');
         if (res.success) {
           toast.success(approve ? c.approved : c.rejected);
           loadData();
@@ -603,6 +631,9 @@ const Bookings = () => {
                         {(isPropertyAdmin || mine) && (
                           <p className="text-xs text-slate-500 mt-0.5">{c.adminNote(formatCLP(booking.totalCost), formatCLP(pc.totalCost))}</p>
                         )}
+                        {pc.reason && (isPropertyAdmin || mine) && (
+                          <p className="text-xs text-slate-600 mt-1">{c.reasonShown(pc.reason)}</p>
+                        )}
                         {mine && <p className="text-xs text-slate-500 mt-0.5">{c.keepsOriginal}</p>}
                         <div className="flex flex-wrap gap-2 mt-3">
                           {isPropertyAdmin && (
@@ -763,7 +794,7 @@ const Bookings = () => {
                   </div>
 
                   {/* Costos Obligatorios */}
-                  {(settings.fixedCosts || []).filter(c => !c.isOptional).map((cost) => (
+                  {activeFixedCosts.filter(c => !c.isOptional).map((cost) => (
                     <div key={cost.id} className="flex justify-between items-center text-sm">
                       <span className="text-slate-600">{cost.name}</span>
                       <span className="font-medium text-slate-800">${cost.value.toLocaleString('es-CL')}</span>
@@ -771,10 +802,10 @@ const Bookings = () => {
                   ))}
 
                   {/* Costos Opcionales (Seleccionables) */}
-                  {(settings.fixedCosts || []).filter(c => c.isOptional).length > 0 && (
+                  {activeFixedCosts.filter(c => c.isOptional).length > 0 && (
                     <div className="pt-2 space-y-2">
                       <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Servicios Opcionales</p>
-                      {(settings.fixedCosts || []).filter(c => c.isOptional).map((cost) => (
+                      {activeFixedCosts.filter(c => c.isOptional).map((cost) => (
                         <label key={cost.id} className="flex items-center justify-between p-2 rounded-lg border border-slate-100 hover:bg-white cursor-pointer transition-all">
                           <div className="flex items-center gap-2">
                             <input
@@ -814,6 +845,27 @@ const Bookings = () => {
               </p>
             )}
 
+            {usingSnapshot && range?.to && (
+              <p className="text-xs text-slate-500 -mt-2">{strings.bookings.change.ratesNote}</p>
+            )}
+
+            {needsReason && range?.to && (
+              <div>
+                <label htmlFor="change-reason" className="block text-sm font-semibold text-slate-800 mb-1.5">
+                  {strings.bookings.change.reasonLabel}
+                </label>
+                <textarea
+                  id="change-reason"
+                  value={changeReason}
+                  onChange={e => setChangeReason(e.target.value)}
+                  maxLength={300}
+                  rows={3}
+                  placeholder={strings.bookings.change.reasonHint}
+                  className="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-lof-500"
+                />
+              </div>
+            )}
+
             {/* Botón Principal */}
             <div className="space-y-3 pt-2">
               <button
@@ -835,6 +887,7 @@ const Bookings = () => {
                 <button
                   onClick={() => {
                     setEditingBooking(null);
+                    setChangeReason('');
                     setRange(undefined);
                     setCounts({ adults: 1, children: 0 });
                     setSelectedOptionalIds([]);

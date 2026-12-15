@@ -2,7 +2,7 @@
 // Ejecutar:  npm run test:unit
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { isExpenseActiveInMonth, bookingTouchesMonth } from './billing.ts';
+import { isExpenseActiveInMonth, bookingTouchesMonth, periodsTouched, adjustmentForChange, adjustmentPeriod } from './billing.ts';
 
 // Fechas LOCALES (new Date(y, m-1, d)): las reglas usan getMonth()/getFullYear() locales.
 const d = (y, m, day = 15) => new Date(y, m - 1, day);
@@ -78,5 +78,53 @@ describe('bookingTouchesMonth', () => {
   test('acepta fechas como string/número (Firestore las devuelve ya convertidas a Date, pero no debe romper)', () => {
     const b = { startDate: d(2026, 5, 10).getTime(), endDate: d(2026, 5, 14).toISOString() };
     assert.equal(bookingTouchesMonth(b, 2026, 5), true);
+  });
+});
+
+describe('ajustes por cambios de reserva', () => {
+  const b = (from, to, totalCost) => ({ startDate: from, endDate: to, totalCost });
+  const paid = (...ps) => p => ps.includes(p);
+
+  test('periodsTouched: todos los meses del inicio al término, cruzando el año', () => {
+    assert.deepEqual(periodsTouched(b(d(2026, 5, 3), d(2026, 5, 9), 0)), ['2026-05']);
+    assert.deepEqual(periodsTouched(b(d(2026, 11, 28), d(2027, 2, 2), 0)), ['2026-11', '2026-12', '2027-01', '2027-02']);
+  });
+
+  test('mes pagado: la diferencia (nuevo - viejo) se cobra aparte', () => {
+    const before = b(d(2026, 5, 3), d(2026, 5, 9), 100000);
+    const after = b(d(2026, 5, 3), d(2026, 5, 11), 130000);
+    assert.equal(adjustmentForChange(before, after, paid('2026-05')), 30000);
+  });
+
+  test('menos costo en un mes pagado: ajuste negativo (a favor del miembro)', () => {
+    const before = b(d(2026, 5, 3), d(2026, 5, 9), 100000);
+    const after = b(d(2026, 5, 3), d(2026, 5, 5), 70000);
+    assert.equal(adjustmentForChange(before, after, paid('2026-05')), -30000);
+  });
+
+  test('mes impago: no hay ajuste, la cuota se recalcula sola', () => {
+    const before = b(d(2026, 5, 3), d(2026, 5, 9), 100000);
+    const after = b(d(2026, 5, 3), d(2026, 5, 11), 130000);
+    assert.equal(adjustmentForChange(before, after, paid()), 0);
+  });
+
+  test('reserva que cruza dos meses cuenta completa en cada uno: solo aportan los pagados', () => {
+    const before = b(d(2026, 5, 28), d(2026, 6, 3), 100000);
+    const after = b(d(2026, 5, 28), d(2026, 6, 5), 120000);
+    assert.equal(adjustmentForChange(before, after, paid('2026-05')), 20000, 'solo mayo pagado');
+    assert.equal(adjustmentForChange(before, after, paid('2026-05', '2026-06')), 40000, 'ambos pagados');
+  });
+
+  test('mover la reserva a otro mes: devuelve el viejo pagado y cobra el nuevo si ya está pagado', () => {
+    const before = b(d(2026, 5, 3), d(2026, 5, 9), 100000);
+    const after = b(d(2026, 6, 3), d(2026, 6, 9), 100000);
+    assert.equal(adjustmentForChange(before, after, paid('2026-05')), -100000);
+    assert.equal(adjustmentForChange(before, after, paid('2026-05', '2026-06')), 0);
+  });
+
+  test('adjustmentPeriod: el mes actual, o el siguiente si ya está pagado (cruza el año)', () => {
+    assert.equal(adjustmentPeriod(d(2026, 12, 14), paid()), '2026-12');
+    assert.equal(adjustmentPeriod(d(2026, 12, 14), paid('2026-12')), '2027-01');
+    assert.equal(adjustmentPeriod(d(2026, 12, 14), paid('2026-12', '2027-01')), '2027-02');
   });
 });

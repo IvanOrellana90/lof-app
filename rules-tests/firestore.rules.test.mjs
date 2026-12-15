@@ -301,6 +301,29 @@ describe('bookings', () => {
         startDate: inDays(10), endDate: inDays(12), totalCost: 90000, pendingChange: deleteField(),
       }));
     });
+    test('el motivo es opcional pero debe ser texto corto', async () => {
+      const db = as('member');
+      await assertSucceeds(updateDoc(doc(db, 'bookings/confPast'), { pendingChange: change({ reason: 'Nos fuimos un día antes' }) }));
+      await assertFails(updateDoc(doc(db, 'bookings/conf'), { pendingChange: change({ reason: 'x'.repeat(301) }) }));
+      await assertFails(updateDoc(doc(db, 'bookings/conf'), { pendingChange: change({ reason: 5 }) }));
+    });
+    test('un miembro NO puede escribirse ajustes ni auditoría (mueven plata), ni al crear ni al editar', async () => {
+      const adj = [{ amount: -50000, period: '2026-12', createdAt: Timestamp.now() }];
+      const db = as('member');
+      await assertFails(addDoc(collection(db, 'bookings'), {
+        propertyId: 'p1', userId: 'member1', status: 'pending', totalCost: 1, startDate: Timestamp.now(), endDate: Timestamp.now(), adjustments: adj,
+      }));
+      await assertFails(updateDoc(doc(db, 'bookings/b2'), { adjustments: adj }));
+      await assertFails(updateDoc(doc(db, 'bookings/conf'), { adjustments: adj }));
+      await assertFails(updateDoc(doc(db, 'bookings/conf'), { changeLog: [] }));
+    });
+    test('el admin sí aprueba con ajuste y registro de cambios', async () => {
+      await assertSucceeds(updateDoc(doc(as('admin'), 'bookings/withChange'), {
+        totalCost: 90000, pendingChange: deleteField(),
+        adjustments: [{ amount: 30000, period: '2026-12', createdAt: Timestamp.now() }],
+        changeLog: [{ at: Timestamp.now(), by: 'Admin', fromTotal: 60000, toTotal: 90000, adjustment: 30000 }],
+      }));
+    });
     test('el dueño no puede aplicarse a sí mismo la propuesta', async () => {
       await assertFails(updateDoc(doc(as('member'), 'bookings/withChange'), {
         startDate: inDays(10), endDate: inDays(12), totalCost: 90000, pendingChange: deleteField(),

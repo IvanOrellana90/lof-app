@@ -49,3 +49,71 @@ export const bookingTouchesMonth = (booking: BookingLike, year: number, month: n
     (start < new Date(year, month - 1, 1) && end > new Date(year, month, 0))
   );
 };
+
+// ───────────────────────── Ajustes por cambios de reserva ─────────────────────────
+
+interface PricedBooking extends BookingLike {
+  totalCost: number;
+}
+
+/** Períodos 'YYYY-MM' que la reserva toca: todos los meses desde el de inicio al de término. */
+export const periodsTouched = (booking: BookingLike): string[] => {
+  const start = new Date(booking.startDate);
+  const end = new Date(booking.endDate);
+  const out: string[] = [];
+  let y = start.getFullYear();
+  let m = start.getMonth() + 1;
+  const endKey = end.getFullYear() * 12 + end.getMonth();
+  while (y * 12 + (m - 1) <= endKey) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`);
+    m++;
+    if (m > 12) { m = 1; y++; }
+  }
+  return out;
+};
+
+/**
+ * Diferencia que hay que cobrar (+) o devolver (−) cuando una reserva cambia y algunas de sus
+ * cuotas YA están pagadas (y por eso nunca se reescriben).
+ *
+ * Una reserva cuenta COMPLETA en cada mes que toca, así que se compara mes a mes: solo los meses
+ * pagados aportan, y cada uno aporta (lo nuevo − lo viejo). Los meses aún impagos no entran: su
+ * cuota se recalcula sola con el costo nuevo.
+ */
+export const adjustmentForChange = (
+  before: PricedBooking,
+  after: PricedBooking,
+  isPaid: (period: string) => boolean
+): number => {
+  const oldPeriods = new Set(periodsTouched(before));
+  const newPeriods = new Set(periodsTouched(after));
+  let delta = 0;
+  for (const p of new Set([...oldPeriods, ...newPeriods])) {
+    if (!isPaid(p)) continue;
+    delta += (newPeriods.has(p) ? after.totalCost || 0 : 0) - (oldPeriods.has(p) ? before.totalCost || 0 : 0);
+  }
+  return Math.round(delta);
+};
+
+/** Primer período donde cobrar un ajuste: el actual, o el siguiente si el actual ya está pagado. */
+export const adjustmentPeriod = (now: Date, isPaid: (period: string) => boolean): string => {
+  let y = now.getFullYear();
+  let m = now.getMonth() + 1;
+  for (let i = 0; i < 24; i++) {
+    const p = `${y}-${String(m).padStart(2, '0')}`;
+    if (!isPaid(p)) return p;
+    m++;
+    if (m > 12) { m = 1; y++; }
+  }
+  return `${y}-${String(m).padStart(2, '0')}`;
+};
+
+/** Suma de los ajustes (+/−) de estas reservas que se cobran en el período 'YYYY-MM'. */
+export const adjustmentsForPeriod = (
+  bookings: { adjustments?: { amount: number; period: string }[] }[],
+  period: string
+): number =>
+  bookings.reduce(
+    (sum, b) => sum + (b.adjustments ?? []).filter(a => a.period === period).reduce((s, a) => s + a.amount, 0),
+    0
+  );

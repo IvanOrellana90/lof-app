@@ -15,7 +15,7 @@ import {
 import { getBookings, type Booking } from '../services/bookingService';
 import { getAllUsers, type UserData } from '../services/userService';
 import { getPropertyById } from '../services/propertyService';
-import { isExpenseActiveInMonth, bookingTouchesMonth } from '../lib/billing';
+import { isExpenseActiveInMonth, bookingTouchesMonth, adjustmentsForPeriod } from '../lib/billing';
 import { currentPeriod, formatCLP, formatPeriod } from '../lib/format';
 import { useConfirmation } from '../hooks/useConfirmation';
 
@@ -136,7 +136,14 @@ const Expenses = () => {
         photoURL: user?.photoURL || null,
         tagName: share?.tagId ? tags.find(t => t.id === share.tagId)?.name ?? null : null,
         sharedAmount: sharedByEmail[email] || 0,
-        rentalAmount: sum(memberBookings.map(b => b.totalCost || 0)),
+        rentalAmount:
+          sum(memberBookings.map(b => b.totalCost || 0)) +
+          (user
+            ? adjustmentsForPeriod(
+                bookings.filter(b => b.userId === user.uid && b.status === 'confirmed'),
+                `${year}-${String(month).padStart(2, '0')}`
+              )
+            : 0),
         bookings: memberBookings,
       };
     });

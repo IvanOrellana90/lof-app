@@ -21,7 +21,7 @@ import { getPropertyById } from './propertyService';
 import { getSharedExpenses, getMemberTags, getMemberShares, calculateMemberPayments } from './expensesService';
 import { getBookings } from './bookingService';
 import { notificationService } from './notificationService';
-import { isExpenseActiveInMonth, bookingTouchesMonth } from '../lib/billing';
+import { isExpenseActiveInMonth, bookingTouchesMonth, adjustmentsForPeriod } from '../lib/billing';
 
 const COLLECTION = 'propertyPayments';
 
@@ -219,6 +219,8 @@ export const syncMonthlyExpensesToPayments = async (
 
     // Calculate booking amounts per member for the target month
     const bookingAmounts: Record<string, number> = {};
+    const adjustmentAmounts: Record<string, number> = {};
+    const adjPeriod = `${year}-${String(month).padStart(2, '0')}`;
 
     for (const email of allowedEmails) {
       const uid = emailToUid[email.toLowerCase()];
@@ -227,6 +229,11 @@ export const syncMonthlyExpensesToPayments = async (
         b => b.userId === uid && b.status === 'confirmed' && bookingTouchesMonth(b, year, month)
       );
       bookingAmounts[email] = memberBookings.reduce((sum, b) => sum + (b.totalCost || 0), 0);
+
+      // Ajustes por cambios de reservas cuyo mes original ya estaba pagado: se cobran en ESTE período,
+      // aunque la reserva misma toque otro mes.
+      const memberConfirmed = bookingsData.filter(b => b.userId === uid && b.status === 'confirmed');
+      adjustmentAmounts[email] = adjustmentsForPeriod(memberConfirmed, adjPeriod);
     }
 
     // Due date = last day of the sync month
@@ -245,7 +252,9 @@ export const syncMonthlyExpensesToPayments = async (
     for (const email of allowedEmails) {
       const emailLower = email.toLowerCase();
       const sharedAmt = Math.round(sharedPayments[email] || 0);
-      const bookingAmt = Math.round(bookingAmounts[email] || 0);
+      const adjustmentAmt = Math.round(adjustmentAmounts[email] || 0);
+      // El ajuste va dentro de "arriendos": la cuota sigue teniendo el mismo desglose.
+      const bookingAmt = Math.round(bookingAmounts[email] || 0) + adjustmentAmt;
       const totalAmt = sharedAmt + bookingAmt;
 
       if (totalAmt <= 0) {
@@ -254,7 +263,9 @@ export const syncMonthlyExpensesToPayments = async (
       }
 
       const syncId = statementSyncId(emailLower, period);
-      const description = `Gastos compartidos: $${sharedAmt.toLocaleString('es-CL')}\nArriendos: $${bookingAmt.toLocaleString('es-CL')}`;
+      const description =
+        `Gastos compartidos: $${sharedAmt.toLocaleString('es-CL')}\nArriendos: $${bookingAmt.toLocaleString('es-CL')}` +
+        (adjustmentAmt !== 0 ? `\n(incluye ajuste de reservas anteriores: ${adjustmentAmt < 0 ? '-' : '+'}$${Math.abs(adjustmentAmt).toLocaleString('es-CL')})` : '');
 
       const existingQ = query(
         collection(db, COLLECTION),

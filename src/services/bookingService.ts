@@ -10,12 +10,14 @@ import {
   getDoc,
   updateDoc,
   deleteDoc,
-  deleteField
+  deleteField,
+  arrayUnion
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { notificationService } from './notificationService';
 import { getPropertyById } from './propertyService';
 import { type DateRange } from 'react-day-picker';
+import { adjustmentForChange, adjustmentPeriod } from '../lib/billing';
 
 export type StayMood = 'great' | 'ok' | 'issues';
 
@@ -42,6 +44,8 @@ const mapFeedback = (raw: unknown): StayFeedback | undefined => {
  * conserva sus valores aprobados (y por lo tanto su cobro): editar ya no la saca de la cuota.
  */
 export interface BookingChange {
+  /** Obligatorio cuando la estadía ya empezó: explica por qué cambia lo ya vivido. */
+  reason?: string;
   startDate: Date;
   endDate: Date;
   adults: number;
@@ -63,8 +67,61 @@ const mapChange = (raw: unknown): BookingChange | undefined => {
     selectedOptionalFees: (c.selectedOptionalFees as unknown as string[]) || [],
     totalCost: Number(c.totalCost) || 0,
     requestedAt: toDate(c.requestedAt),
+    reason: typeof c.reason === 'string' ? c.reason : undefined,
   };
 };
+
+/** Tarifas vigentes el día en que se reservó: al corregir una estadía se usan estas, no las de hoy. */
+export interface RateSnapshot {
+  adultPerDay: number;
+  childPerDay: number;
+  fixedCosts: { id: string; value: number; isOptional: boolean }[];
+}
+
+/** Diferencia a cobrar (+) o devolver (−) en un período, porque el mes original ya estaba pagado. */
+export interface BookingAdjustment {
+  amount: number;
+  period: string; // YYYY-MM de la cuota donde se cobra
+  reason?: string;
+  createdAt: Date;
+}
+
+/** Quién cambió qué y por qué (se agrega al aprobar un cambio). */
+export interface BookingChangeLogEntry {
+  at: Date;
+  by: string;
+  fromTotal: number;
+  toTotal: number;
+  fromStart: Date;
+  fromEnd: Date;
+  toStart: Date;
+  toEnd: Date;
+  reason?: string;
+  adjustment: number;
+}
+
+const mapRateSnapshot = (raw: unknown): RateSnapshot | undefined => {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.adultPerDay !== 'number' || typeof r.childPerDay !== 'number') return undefined;
+  return { adultPerDay: r.adultPerDay, childPerDay: r.childPerDay, fixedCosts: (r.fixedCosts as RateSnapshot['fixedCosts']) || [] };
+};
+
+const asDate = (v: unknown): Date => (v && typeof (v as { toDate?: unknown }).toDate === 'function' ? (v as { toDate: () => Date }).toDate() : new Date());
+
+const mapAdjustments = (raw: unknown): BookingAdjustment[] | undefined =>
+  Array.isArray(raw)
+    ? raw.map(a => ({ amount: Number(a.amount) || 0, period: String(a.period), reason: a.reason, createdAt: asDate(a.createdAt) }))
+    : undefined;
+
+const mapChangeLog = (raw: unknown): BookingChangeLogEntry[] | undefined =>
+  Array.isArray(raw)
+    ? raw.map(e => ({
+        at: asDate(e.at), by: String(e.by), fromTotal: Number(e.fromTotal) || 0, toTotal: Number(e.toTotal) || 0,
+        fromStart: asDate(e.fromStart), fromEnd: asDate(e.fromEnd), toStart: asDate(e.toStart), toEnd: asDate(e.toEnd),
+        reason: e.reason, adjustment: Number(e.adjustment) || 0,
+      }))
+    : undefined;
 
 export interface Booking {
   id: string;
@@ -83,6 +140,10 @@ export interface Booking {
   feedback?: StayFeedback;
   /** Cambio solicitado por el dueño, a la espera de un admin. */
   pendingChange?: BookingChange;
+  /** Tarifas del día de la reserva (reservas antiguas no lo tienen). */
+  rateSnapshot?: RateSnapshot;
+  adjustments?: BookingAdjustment[];
+  changeLog?: BookingChangeLogEntry[];
 }
 
 // 1. Crear Reserva (AHORA RECIBE propertyId)
@@ -93,7 +154,8 @@ export const createBooking = async (
   children: number,
   totalCost: number,
   user: { uid: string, name: string },
-  selectedOptionalFees: string[] = [] // Nuevo parámetro
+  selectedOptionalFees: string[] = [], // Nuevo parámetro
+  rateSnapshot?: RateSnapshot
 ) => {
   try {
     if (!range.from || !range.to) throw new Error("Fechas incompletas");
@@ -108,6 +170,7 @@ export const createBooking = async (
       children,
       totalCost,
       selectedOptionalFees, // Guardamos la selección
+      ...(rateSnapshot ? { rateSnapshot } : {}),
       status: 'pending',
       createdAt: Timestamp.now()
     };
@@ -198,6 +261,9 @@ export const getBookings = async (propertyId: string): Promise<Booking[]> => {
         selectedOptionalFees: data.selectedOptionalFees || [],
         feedback: mapFeedback(data.feedback),
         pendingChange: mapChange(data.pendingChange),
+        rateSnapshot: mapRateSnapshot(data.rateSnapshot),
+        adjustments: mapAdjustments(data.adjustments),
+        changeLog: mapChangeLog(data.changeLog),
       } as Booking;
     });
   } catch (error) {
@@ -249,6 +315,9 @@ export const getUserBookings = async (userId: string): Promise<Booking[]> => {
         selectedOptionalFees: data.selectedOptionalFees || [],
         feedback: mapFeedback(data.feedback),
         pendingChange: mapChange(data.pendingChange),
+        rateSnapshot: mapRateSnapshot(data.rateSnapshot),
+        adjustments: mapAdjustments(data.adjustments),
+        changeLog: mapChangeLog(data.changeLog),
       } as Booking & { propertyName?: string };
     });
   } catch (error) {
@@ -311,13 +380,15 @@ export const requestBookingChange = async (
   children: number,
   totalCost: number,
   selectedOptionalFees: string[],
-  user: { uid: string; name: string }
+  user: { uid: string; name: string },
+  reason?: string
 ) => {
   try {
     if (!range.from || !range.to) throw new Error("Fechas incompletas");
 
     await updateDoc(doc(db, "bookings", booking.id), {
       pendingChange: {
+        ...(reason?.trim() ? { reason: reason.trim().slice(0, 300) } : {}),
         startDate: Timestamp.fromDate(range.from),
         endDate: Timestamp.fromDate(range.to),
         adults,
@@ -359,7 +430,7 @@ export const cancelBookingChange = async (bookingId: string) => {
  * Un admin aprueba o rechaza el cambio. Al aprobar, los valores propuestos reemplazan a los
  * vigentes (dentro de una sola escritura) y el cobro del mes se recalcula en el próximo sync.
  */
-export const resolveBookingChange = async (bookingId: string, approve: boolean) => {
+export const resolveBookingChange = async (bookingId: string, approve: boolean, adminName = 'Admin') => {
   try {
     const ref = doc(db, "bookings", bookingId);
     const snap = await getDoc(ref);
@@ -370,6 +441,23 @@ export const resolveBookingChange = async (bookingId: string, approve: boolean) 
     if (!change) return { success: true }; // ya se resolvió (otro admin, o el dueño la retiró)
 
     if (approve) {
+      // Las cuotas ya pagadas no se reescriben: si la reserva tenía meses pagados, la diferencia
+      // se cobra (o se devuelve) en la primera cuota abierta. Si no podemos saber qué está pagado,
+      // NO se aprueba: preferimos fallar a dejar plata sin cobrar en silencio.
+      const userSnap = await getDoc(doc(db, "users", data.userId));
+      const email = (userSnap.data()?.email as string | undefined)?.toLowerCase();
+      if (!email) throw new Error("No se encontró el correo del miembro para revisar sus cuotas");
+
+      const { getMemberStatements } = await import('./paymentsService');
+      const statements = await getMemberStatements(data.propertyId, email);
+      const paid = new Set(statements.filter(s => s.paidDate && s.period).map(s => s.period as string));
+      const isPaid = (p: string) => paid.has(p);
+
+      const before = { startDate: asDate(data.startDate), endDate: asDate(data.endDate), totalCost: Number(data.totalCost) || 0 };
+      const after = { startDate: asDate(change.startDate), endDate: asDate(change.endDate), totalCost: Number(change.totalCost) || 0 };
+      const adjustment = adjustmentForChange(before, after, isPaid);
+      const now = Timestamp.now();
+
       await updateDoc(ref, {
         startDate: change.startDate,
         endDate: change.endDate,
@@ -378,7 +466,29 @@ export const resolveBookingChange = async (bookingId: string, approve: boolean) 
         selectedOptionalFees: change.selectedOptionalFees || [],
         totalCost: change.totalCost,
         pendingChange: deleteField(),
-        updatedAt: Timestamp.now(),
+        updatedAt: now,
+        ...(adjustment !== 0
+          ? {
+              adjustments: arrayUnion({
+                amount: adjustment,
+                period: adjustmentPeriod(new Date(), isPaid),
+                ...(change.reason ? { reason: change.reason } : {}),
+                createdAt: now,
+              }),
+            }
+          : {}),
+        changeLog: arrayUnion({
+          at: now,
+          by: adminName,
+          fromTotal: before.totalCost,
+          toTotal: after.totalCost,
+          fromStart: data.startDate,
+          fromEnd: data.endDate,
+          toStart: change.startDate,
+          toEnd: change.endDate,
+          ...(change.reason ? { reason: change.reason } : {}),
+          adjustment,
+        }),
       });
     } else {
       await updateDoc(ref, { pendingChange: deleteField() });

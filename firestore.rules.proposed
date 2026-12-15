@@ -108,6 +108,10 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.status == 'pending'
+        // `adjustments` mueve plata en las cuotas y `changeLog` es auditoría: solo los escribe un admin.
+        && !('adjustments' in request.resource.data)
+        && !('changeLog' in request.resource.data)
+        && !('pendingChange' in request.resource.data)
         && isMemberOf(request.resource.data.propertyId);
 
       // Admin: aprueba/rechaza/edita. Dueño: edita lo suyo, pero vuelve a 'pending'
@@ -122,7 +126,7 @@ service cloud.firestore {
                 && resource.data.status in ['pending', 'rejected']
                 && request.resource.data.status == 'pending'
                 // `feedback` y `pendingChange` solo entran por sus vías propias (abajo).
-                && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['feedback', 'pendingChange']))
+                && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['feedback', 'pendingChange', 'adjustments', 'changeLog']))
             // Solicitud de cambio: el dueño de una reserva CONFIRMADA solo puede proponer
             // (o retirar) `pendingChange`. Los valores aprobados y el cobro no se tocan hasta
             // que un admin lo apruebe.
@@ -131,7 +135,10 @@ service cloud.firestore {
                 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pendingChange'])
                 && (!('pendingChange' in request.resource.data)
                     || (request.resource.data.pendingChange.keys().hasOnly(
-                          ['startDate', 'endDate', 'adults', 'children', 'selectedOptionalFees', 'totalCost', 'requestedAt'])
+                          ['startDate', 'endDate', 'adults', 'children', 'selectedOptionalFees', 'totalCost', 'requestedAt', 'reason'])
+                        && (!('reason' in request.resource.data.pendingChange)
+                            || (request.resource.data.pendingChange.reason is string
+                                && request.resource.data.pendingChange.reason.size() <= 300))
                         && request.resource.data.pendingChange.startDate <= request.resource.data.pendingChange.endDate
                         && request.resource.data.pendingChange.adults is int
                         && request.resource.data.pendingChange.adults >= 1
