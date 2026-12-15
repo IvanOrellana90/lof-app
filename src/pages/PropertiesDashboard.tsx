@@ -4,10 +4,10 @@ import { useAuth } from '../context/AuthContext';
 import { createProperty, getUserProperties, type Property } from '../services/propertyService';
 import { getUserBookings, type Booking } from '../services/bookingService';
 import { getUserStatements } from '../services/paymentsService';
-import { Plus, Home, Loader2, ArrowRight, Calendar, Edit2, Receipt, Wallet, CalendarCheck, CheckCircle2, MessageSquareHeart } from 'lucide-react';
+import { Plus, Home, Loader2, ArrowRight, Calendar, Edit2, Receipt, Wallet, CalendarCheck, CheckCircle2, MessageSquareHeart, ChevronDown } from 'lucide-react';
 import { canCloseStay } from '../features/bookings/stay';
 import StayFeedbackSheet from '../features/bookings/StayFeedbackSheet';
-import { format } from 'date-fns';
+import { format, differenceInDays } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { useLanguage } from '../context/LanguageContext';
@@ -15,6 +15,10 @@ import { currentPeriod, daysFromToday, formatCLP, formatPeriod, formatShortDate 
 import type { PaymentRecord } from '../types';
 import { statementState } from '../features/account/statement';
 import StatementBadge from '../features/account/StatementBadge';
+
+/** Cuántas filas se ven antes de "Ver más". La próxima estadía va aparte, grande. */
+const MAX_UPCOMING_ROWS = 3;
+const MAX_HISTORY_ROWS = 5;
 
 const PropertiesDashboard = () => {
   const { user } = useAuth();
@@ -28,6 +32,9 @@ const PropertiesDashboard = () => {
   const [isCreating, setIsCreating] = useState(false);
   const [newPropName, setNewPropName] = useState("");
   const [closingStay, setClosingStay] = useState<Booking | null>(null);
+  const [showAllUpcoming, setShowAllUpcoming] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [showAllHistory, setShowAllHistory] = useState(false);
 
   useEffect(() => {
     if (user?.uid) {
@@ -108,9 +115,161 @@ const PropertiesDashboard = () => {
       .slice(0, 6);
   }, [statements]);
 
+  // Mis reservas: la próxima (destacada), las siguientes, las que faltan cerrar y el historial.
+  const bookingGroups = useMemo(() => {
+    const isActive = (b: Booking) => b.status !== 'rejected' && daysFromToday(b.endDate) >= 0;
+    const byStart = (dir: 1 | -1) => (a: Booking, b: Booking) =>
+      dir * (new Date(a.startDate).getTime() - new Date(b.startDate).getTime());
+    const active = userBookings.filter(isActive).sort(byStart(1));
+    const past = userBookings.filter(b => !isActive(b)).sort(byStart(-1));
+    const toClose = past.filter(b => canCloseStay(b, user?.uid));
+    return {
+      featured: active[0],
+      rest: active.slice(1),
+      toClose,
+      history: past.filter(b => !toClose.includes(b)),
+    };
+  }, [userBookings, user?.uid]);
+
   if (loading) return <div className="flex justify-center p-10"><Loader2 className="animate-spin text-lof-600" /></div>;
 
   const ma = strings.dashboard.myAccounts;
+  // Sin estadías vigentes ni por cerrar, el historial es lo único que hay: va abierto.
+  const historyForcedOpen = !bookingGroups.featured && bookingGroups.toClose.length === 0;
+  const historyOpen = showHistory || historyForcedOpen;
+
+  const mb = strings.dashboard.myBookings;
+  const dfLocale = language === 'es' ? es : undefined;
+
+  const statusOf = (b: Booking) => {
+    if (b.status === 'pending') return { badge: 'bg-warning-100 text-warning-700', text: strings.bookings.statusPending };
+    if (b.status === 'rejected') return { badge: 'bg-danger-100 text-danger-700', text: strings.bookings.statusRejected };
+    return { badge: 'bg-success-100 text-success-700', text: strings.bookings.statusConfirmed };
+  };
+
+  const countdown = (b: Booking) => {
+    const toStart = daysFromToday(b.startDate);
+    if (toStart < 0) return { label: mb.inProgress, live: true };
+    if (toStart === 0) return { label: mb.startsToday, live: true };
+    if (toStart === 1) return { label: mb.tomorrow, live: false };
+    return { label: mb.inDays(toStart), live: false };
+  };
+
+  const editButton = (b: Booking, tone: 'light' | 'dark') => (
+    <button
+      onClick={() => handleEditBooking(b.propertyId, b.id)}
+      className={`p-2 rounded-lg transition-colors ${tone === 'dark' ? 'text-white/80 hover:bg-white/10 hover:text-white' : 'text-lof-600 hover:bg-lof-50'}`}
+      title={mb.editBooking}
+      aria-label={mb.editBooking}
+    >
+      <Edit2 size={18} />
+    </button>
+  );
+
+  // Cierre de estadía + marca de "ya cerrada" (igual para todas las variantes de tarjeta).
+  const stayFooter = (b: Booking) => (
+    <>
+      {canCloseStay(b, user?.uid) && (
+        <button
+          type="button"
+          onClick={() => setClosingStay(b)}
+          className="mt-3 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-lof-600 hover:bg-lof-700 text-white text-sm font-bold transition-colors"
+        >
+          <MessageSquareHeart size={16} /> {strings.stay.cta}
+        </button>
+      )}
+      {b.feedback && (
+        <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-success-700">
+          <CheckCircle2 size={14} /> {strings.stay.closed}
+        </p>
+      )}
+    </>
+  );
+
+  // Fila compacta (próximas siguientes e historial). `past` la atenúa.
+  const renderRow = (booking: Booking & { propertyName?: string }, past = false) => {
+    const { badge, text } = statusOf(booking);
+    const rejected = booking.status === 'rejected';
+    const showBadge = !(past && booking.status === 'confirmed');
+    return (
+      <div
+        key={booking.id}
+        className={`rounded-2xl border p-3 transition-shadow ${past ? 'bg-slate-50 border-slate-100' : 'bg-white border-slate-200 shadow-sm hover:shadow-md'}`}
+      >
+        <div className="flex items-center gap-3">
+          <div className={`shrink-0 w-14 h-14 rounded-xl flex flex-col items-center justify-center leading-none ${past ? 'bg-slate-200 text-slate-500' : 'bg-lof-50 text-lof-700'}`}>
+            <span className="text-xl font-bold tabular-nums">{format(booking.startDate, 'd')}</span>
+            <span className="text-[10px] uppercase font-bold mt-1">{format(booking.startDate, 'MMM', { locale: dfLocale })}</span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <h4 className={`font-bold truncate ${past ? 'text-slate-600' : 'text-slate-900'} ${rejected ? 'line-through' : ''}`}>{booking.propertyName}</h4>
+              {showBadge && (
+                <span className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-bold uppercase ${badge}`}>{text}</span>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5 truncate">
+              {formatShortDate(booking.startDate, language)} → {formatShortDate(booking.endDate, language)} · {mb.nights(differenceInDays(booking.endDate, booking.startDate))}
+            </p>
+          </div>
+          <div className="shrink-0 flex items-center gap-1">
+            <span className={`text-sm font-bold tabular-nums ${past ? 'text-slate-500' : 'text-lof-600'}`}>{formatCLP(booking.totalCost)}</span>
+            {editButton(booking, 'light')}
+          </div>
+        </div>
+        {stayFooter(booking)}
+      </div>
+    );
+  };
+
+  // La próxima estadía: grande, con cuenta regresiva.
+  const renderFeatured = (booking: Booking & { propertyName?: string }) => {
+    const pending = booking.status === 'pending';
+    const cd = countdown(booking);
+    const nightsLabel = mb.nights(differenceInDays(booking.endDate, booking.startDate));
+    const chip = cd.live
+      ? 'bg-ember-500 text-white'
+      : pending ? 'bg-warning-200 text-warning-800' : 'bg-white/15 text-white';
+    return (
+      <div
+        key={booking.id}
+        className={`rounded-3xl p-6 shadow-lg ${pending ? 'bg-warning-50 border border-warning-200 text-slate-900' : 'bg-gradient-to-br from-lof-600 to-lof-800 text-white'}`}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className={`text-[11px] font-bold uppercase tracking-widest ${pending ? 'text-warning-700' : 'text-lof-200'}`}>
+              {pending ? `${mb.nextStay} · ${strings.bookings.statusPending}` : mb.nextStay}
+            </p>
+            <h4 className="text-2xl font-bold mt-1 truncate">{booking.propertyName}</h4>
+          </div>
+          <span className={`shrink-0 px-3 py-1 rounded-full text-xs font-bold ${chip}`}>{cd.label}</span>
+        </div>
+
+        <div className="mt-6 flex items-center gap-4">
+          <div>
+            <p className={`text-[10px] uppercase font-bold ${pending ? 'text-slate-400' : 'text-lof-200'}`}>{strings.bookings.checkIn}</p>
+            <p className="text-3xl font-bold tabular-nums leading-tight">{format(booking.startDate, 'd MMM', { locale: dfLocale })}</p>
+          </div>
+          <ArrowRight size={20} className={pending ? 'text-slate-300' : 'text-lof-300'} />
+          <div>
+            <p className={`text-[10px] uppercase font-bold ${pending ? 'text-slate-400' : 'text-lof-200'}`}>{strings.bookings.checkOut}</p>
+            <p className="text-3xl font-bold tabular-nums leading-tight">{format(booking.endDate, 'd MMM', { locale: dfLocale })}</p>
+          </div>
+        </div>
+
+        <div className={`mt-6 pt-4 border-t flex items-center justify-between gap-3 text-sm ${pending ? 'border-warning-200' : 'border-white/15'}`}>
+          <span className={pending ? 'text-slate-600' : 'text-lof-100'}>
+            {nightsLabel} · {booking.adults} {strings.bookings.adultsLabel}, {booking.children} {strings.bookings.childrenLabel}
+          </span>
+          <div className="flex items-center gap-1">
+            <span className="text-lg font-bold tabular-nums">{formatCLP(booking.totalCost)}</span>
+            {editButton(booking, pending ? 'light' : 'dark')}
+          </div>
+        </div>
+        {stayFooter(booking)}
+      </div>
+    );
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 p-4 md:p-8">
@@ -245,83 +404,73 @@ const PropertiesDashboard = () => {
           <div>
             <div className="flex items-center gap-2 mb-6">
               <Calendar className="text-lof-600" size={24} />
-              <h2 className="text-2xl font-bold text-slate-900">{strings.dashboard.myBookings.title}</h2>
+              <h2 className="text-2xl font-bold text-slate-900">{mb.title}</h2>
             </div>
 
             {userBookings.length === 0 ? (
               <div className="bg-white rounded-2xl p-8 border border-slate-200 text-center">
-                <p className="text-slate-500">{strings.dashboard.myBookings.noBookings}</p>
+                <p className="text-slate-500">{mb.noBookings}</p>
               </div>
             ) : (
-              <div className="space-y-4">
-                {userBookings.map(booking => {
-                  const isPending = booking.status === 'pending';
-                  const isRejected = booking.status === 'rejected';
+              <div className="space-y-6">
+                {/* La próxima estadía, grande */}
+                {bookingGroups.featured && renderFeatured(bookingGroups.featured)}
 
-                  let statusBadge = 'bg-success-100 text-success-700';
-                  let statusText = strings.bookings.statusConfirmed;
+                {/* Las siguientes, compactas y con tope */}
+                {bookingGroups.rest.length > 0 && (
+                  <div className="space-y-2">
+                    <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.1em] px-1">{mb.upcoming}</h3>
+                    {(showAllUpcoming ? bookingGroups.rest : bookingGroups.rest.slice(0, MAX_UPCOMING_ROWS)).map(b => renderRow(b))}
+                    {bookingGroups.rest.length > MAX_UPCOMING_ROWS && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllUpcoming(v => !v)}
+                        className="w-full py-2 text-sm font-semibold text-lof-600 hover:text-lof-700"
+                      >
+                        {showAllUpcoming ? mb.showLess : mb.showMore(bookingGroups.rest.length - MAX_UPCOMING_ROWS)}
+                      </button>
+                    )}
+                  </div>
+                )}
 
-                  if (isPending) {
-                    statusBadge = 'bg-warning-100 text-warning-700';
-                    statusText = strings.bookings.statusPending;
-                  } else if (isRejected) {
-                    statusBadge = 'bg-danger-100 text-danger-700';
-                    statusText = strings.bookings.statusRejected;
-                  }
+                {/* Estadías terminadas sin cierre: no se esconden en el historial */}
+                {bookingGroups.toClose.length > 0 && (
+                  <div className="space-y-2">
+                    <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.1em] px-1">{mb.toClose}</h3>
+                    {bookingGroups.toClose.map(b => renderRow(b, true))}
+                  </div>
+                )}
 
-                  return (
-                    <div key={booking.id} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hover:shadow-md transition-shadow">
-                      <div className="flex justify-between items-start mb-4">
-                        <div>
-                          <h4 className="font-bold text-slate-900">{booking.propertyName}</h4>
-                          <div className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase mt-1 ${statusBadge}`}>
-                            {statusText}
-                          </div>
-                        </div>
-                        <button
-                          onClick={() => handleEditBooking(booking.propertyId, booking.id)}
-                          className="p-2 text-lof-600 hover:bg-lof-50 rounded-lg transition-colors"
-                          title={strings.dashboard.myBookings.editBooking}
-                          aria-label={strings.dashboard.myBookings.editBooking}
-                        >
-                          <Edit2 size={18} />
-                        </button>
+                {/* Historial: colapsado, atenuado y con tope */}
+                {bookingGroups.history.length > 0 && (
+                  <div>
+                    {!historyForcedOpen && (
+                      <button
+                        type="button"
+                        onClick={() => setShowHistory(v => !v)}
+                        aria-expanded={historyOpen}
+                        className="w-full flex items-center justify-between px-1 py-2 text-sm font-semibold text-slate-500 hover:text-slate-700"
+                      >
+                        {historyOpen ? mb.hideHistory : mb.showHistory(bookingGroups.history.length)}
+                        <ChevronDown size={16} className={`transition-transform ${historyOpen ? 'rotate-180' : ''}`} />
+                      </button>
+                    )}
+                    {historyOpen && (
+                      <div className="space-y-2 mt-1">
+                        {(showAllHistory ? bookingGroups.history : bookingGroups.history.slice(0, MAX_HISTORY_ROWS)).map(b => renderRow(b, true))}
+                        {bookingGroups.history.length > MAX_HISTORY_ROWS && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAllHistory(v => !v)}
+                            className="w-full py-2 text-sm font-semibold text-lof-600 hover:text-lof-700"
+                          >
+                            {showAllHistory ? mb.showLess : mb.showMore(bookingGroups.history.length - MAX_HISTORY_ROWS)}
+                          </button>
+                        )}
                       </div>
-
-                      <div className="flex items-center gap-4 text-sm text-slate-600">
-                        <div className="flex flex-col">
-                          <span className="text-[10px] uppercase font-bold text-slate-400">{strings.bookings.checkIn}</span>
-                          <span className="font-medium">{format(booking.startDate, 'dd MMM yyyy', { locale: language === 'es' ? es : undefined })}</span>
-                        </div>
-                        <ArrowRight size={14} className="text-slate-300" />
-                        <div className="flex flex-col">
-                          <span className="text-[10px] uppercase font-bold text-slate-400">{strings.bookings.checkOut}</span>
-                          <span className="font-medium">{format(booking.endDate, 'dd MMM yyyy', { locale: language === 'es' ? es : undefined })}</span>
-                        </div>
-                      </div>
-
-                      <div className="mt-4 pt-4 border-t border-slate-50 flex justify-between items-center text-sm">
-                        <span className="text-slate-500">{booking.adults} {strings.bookings.adultsLabel}, {booking.children} {strings.bookings.childrenLabel}</span>
-                        <span className="font-bold text-lof-600">{formatCLP(booking.totalCost)}</span>
-                      </div>
-
-                      {canCloseStay(booking, user?.uid) && (
-                        <button
-                          type="button"
-                          onClick={() => setClosingStay(booking)}
-                          className="mt-4 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-lof-600 hover:bg-lof-700 text-white text-sm font-bold transition-colors"
-                        >
-                          <MessageSquareHeart size={16} /> {strings.stay.cta}
-                        </button>
-                      )}
-                      {booking.feedback && (
-                        <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-success-700">
-                          <CheckCircle2 size={14} /> {strings.stay.closed}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
