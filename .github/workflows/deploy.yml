@@ -31,6 +31,24 @@ jobs:
 
       - run: npm run test:unit
 
+      - name: Check Firebase config secrets
+        # Un secret vacio o con basura compila igual y despliega una app rota: se corta antes.
+        run: |
+          for name in VITE_API_KEY VITE_AUTH_DOMAIN VITE_PROJECT_ID VITE_STORAGE_BUCKET VITE_MESSAGING_SENDER_ID VITE_APP_ID; do
+            value="${!name}"
+            if [ "${#value}" -lt 5 ]; then
+              echo "::error::El secret $name esta vacio o es invalido"
+              exit 1
+            fi
+          done
+        env:
+          VITE_API_KEY: ${{ secrets.VITE_API_KEY }}
+          VITE_AUTH_DOMAIN: ${{ secrets.VITE_AUTH_DOMAIN }}
+          VITE_PROJECT_ID: ${{ secrets.VITE_PROJECT_ID }}
+          VITE_STORAGE_BUCKET: ${{ secrets.VITE_STORAGE_BUCKET }}
+          VITE_MESSAGING_SENDER_ID: ${{ secrets.VITE_MESSAGING_SENDER_ID }}
+          VITE_APP_ID: ${{ secrets.VITE_APP_ID }}
+
       - name: Build
         run: npm run build
         env:
