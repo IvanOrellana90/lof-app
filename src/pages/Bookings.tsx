@@ -16,8 +16,10 @@ import {
   Check,
   Ban,
   Trash2,
+  AlertCircle,
   Download,
-  Hourglass
+  Hourglass,
+  Share2
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSettings } from '../context/SettingsContext';
@@ -106,18 +108,45 @@ const Bookings = () => {
     loadData();
   }, [propertyId]);
 
-  // Nuevo: Efecto para manejar edición desde URL
+  // Nuevo: Efecto para manejar edición o vista desde URL
   useEffect(() => {
     const editBookingId = searchParams.get('edit');
-    if (editBookingId && existingBookings.length > 0) {
-      const bookingToEdit = existingBookings.find(b => b.id === editBookingId);
-      if (bookingToEdit) {
-        handleEditInit(bookingToEdit);
-        // Limpiamos el query param para que no moleste luego, pero sin navegar fuera
-        setSearchParams({}, { replace: true });
+    const viewBookingId = searchParams.get('view');
+
+    if (existingBookings.length > 0) {
+      if (editBookingId) {
+        const bookingToEdit = existingBookings.find(b => b.id === editBookingId);
+        if (bookingToEdit) {
+          handleEditInit(bookingToEdit);
+          setSearchParams({}, { replace: true });
+        }
+      } else if (viewBookingId) {
+        const bookingToView = existingBookings.find(b => b.id === viewBookingId);
+        if (bookingToView) {
+          setSelectedBooking(bookingToView);
+        }
       }
     }
   }, [existingBookings, searchParams]);
+
+  const handleShareBooking = (e: React.MouseEvent, booking: Booking) => {
+    e.stopPropagation();
+    const shareUrl = `${window.location.origin}/property/${propertyId}/bookings?view=${booking.id}`;
+    const dateStr = format(booking.startDate, 'dd/MM/yyyy');
+    const message = strings.bookings.shareMessage(booking.userName, dateStr);
+    const fullMessage = `${message} ${shareUrl}`;
+
+    if (navigator.share) {
+      navigator.share({
+        title: `Reserva ${booking.userName}`,
+        text: message,
+        url: shareUrl,
+      }).catch(console.error);
+    } else {
+      const waUrl = `https://wa.me/?text=${encodeURIComponent(fullMessage)}`;
+      window.open(waUrl, '_blank');
+    }
+  };
 
   // --- LÓGICA DEL CALENDARIO (BLOQUEOS) ---
   // Bloqueamos días pasados Y cualquier reserva (ya sea pendiente o confirmada)
@@ -605,6 +634,17 @@ const Bookings = () => {
                           </button>
                         </div>
                       )}
+
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleShareBooking(e, booking);
+                        }}
+                        className="p-2 text-lof-600 hover:bg-lof-50 rounded-lg transition-colors"
+                        title={strings.bookings.btnShare}
+                      >
+                        <Share2 size={18} />
+                      </button>
 
                       {isRejected && (
                         <div className="hidden sm:block text-danger-300 pr-2">

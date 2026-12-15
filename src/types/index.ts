@@ -42,7 +42,9 @@ export type NotificationType =
   | 'payment_reported'
   | 'booking_change_requested'
   | 'booking_change_approved'
-  | 'booking_change_rejected';
+  | 'booking_change_rejected'
+  | 'new_topic'
+  | 'booking_updated';
 
 export interface Notification {
   id: string;
@@ -53,6 +55,8 @@ export interface Notification {
     expenseId?: string;
     propertyName?: string;
     userName?: string;
+    topicId?: string;
+    topicTitle?: string;
   };
   isRead: boolean;
   createdAt: any; // Firestore Timestamp

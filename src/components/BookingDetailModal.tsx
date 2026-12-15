@@ -1,4 +1,4 @@
-import { X, Users, Baby, Calendar, Receipt, Info, Tag, Pencil, MessageSquareHeart } from 'lucide-react';
+import { X, Users, Baby, Calendar, Receipt, Info, Tag, Pencil, MessageSquareHeart, Share2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -22,6 +22,25 @@ const BookingDetailModal = ({ booking, onClose, onEdit }: BookingDetailModalProp
   const isAdmin = !!usePropertyContext()?.isAdmin;
   const locale = language === 'es' ? es : undefined;
   const d = strings.bookings.details;
+
+  const handleShare = () => {
+    const propertyId = window.location.pathname.split('/')[2];
+    const shareUrl = `${window.location.origin}/property/${propertyId}/bookings?view=${booking.id}`;
+    const dateStr = format(booking.startDate, 'dd/MM/yyyy');
+    const message = strings.bookings.shareMessage(booking.userName, dateStr);
+    const fullMessage = `${message} ${shareUrl}`;
+
+    if (navigator.share) {
+      navigator.share({
+        title: `Reserva ${booking.userName}`,
+        text: message,
+        url: shareUrl,
+      }).catch(console.error);
+    } else {
+      const waUrl = `https://wa.me/?text=${encodeURIComponent(fullMessage)}`;
+      window.open(waUrl, '_blank');
+    }
+  };
 
   // Encontrar nombres de servicios opcionales seleccionados
   const selectedServices = (settings.fixedCosts || [])
@@ -176,9 +195,17 @@ const BookingDetailModal = ({ booking, onClose, onEdit }: BookingDetailModalProp
             </div>
           )}
 
-          {/* Acciones para el dueño */}
-          {isOwner && onEdit && (
-            <div className="pt-2">
+          {/* Acciones para el dueño o administrador */}
+          <div className="pt-2 flex flex-col gap-3">
+            <button
+              onClick={handleShare}
+              className="w-full flex items-center justify-center gap-2 py-4 px-4 bg-lof-100 text-lof-700 rounded-2xl font-bold hover:bg-lof-200 transition-all shadow-sm active:scale-[0.98]"
+            >
+              <Share2 size={18} />
+              {strings.bookings.btnShare}
+            </button>
+
+            {isOwner && onEdit && (
               <button
                 onClick={() => {
                   onEdit(booking);
@@ -189,8 +216,8 @@ const BookingDetailModal = ({ booking, onClose, onEdit }: BookingDetailModalProp
                 <Pencil size={18} />
                 {strings.common?.edit || 'Editar Reserva'}
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -277,7 +277,9 @@ export const strings = {
       requestedBy: "Requested by"
     },
     upcoming: "Upcoming Bookings",
-    past: "Past Bookings"
+    past: "Past Bookings",
+    btnShare: "Share Booking",
+    shareMessage: (name: string, date: string) => `Hi! Here are the booking details for ${name} on ${date}. View in Lof App:`
   },
   stay: {
     title: "How was your stay?",
@@ -533,6 +535,8 @@ export const strings = {
       new_expense: (title: string) => `New expense registered: ${title}`,
       added_to_property: (name: string) => `You have been included in the property: ${name}`,
       payment_reported: (name: string) => `${name} reported paying their share`,
+      new_topic: (name: string, title: string) => `${name} posted a new topic: ${title}`,
+      booking_updated: (name: string) => `${name} has modified their booking`,
     }
   },
   footer: {
@@ -560,6 +564,8 @@ export const strings = {
     pin: "Pin",
     unpin: "Unpin",
     pinnedTopics: "Pinned Topics",
+    btnShare: "Share",
+    shareMessage: (title: string) => `Check out this topic in the Lof community: "${title}". View more at:`
   },
   payments: {
     title: "Payment Ledger",

@@ -529,6 +529,31 @@ export const updateBooking = async (
       updatedAt: Timestamp.now()
     });
 
+    // Notificar a los administradores de la propiedad
+    try {
+      const bookingSnap = await getDoc(bookingRef);
+      if (bookingSnap.exists()) {
+        const bookingData = bookingSnap.data();
+        const property = await getPropertyById(bookingData.propertyId);
+        if (property && property.admins) {
+          for (const adminId of property.admins) {
+            if (adminId !== bookingData.userId) { // No notificar al que edita
+              await notificationService.createNotification({
+                userId: adminId,
+                type: 'booking_updated',
+                data: {
+                  bookingId: bookingId,
+                  userName: bookingData.userName || 'Usuario'
+                }
+              });
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.error('Error sending booking update notifications:', e);
+    }
+
     return { success: true };
   } catch (error) {
     console.error("Error al actualizar reserva:", error);

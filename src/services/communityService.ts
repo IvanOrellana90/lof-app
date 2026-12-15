@@ -12,6 +12,8 @@ import {
     getDoc
 } from 'firebase/firestore';
 import { db } from './firebase';
+import { notificationService } from './notificationService';
+import { getPropertyById } from './propertyService';
 
 export interface CommunityComment {
     id: string;
@@ -96,6 +98,36 @@ export const createTopic = async (
         };
 
         const docRef = await addDoc(collection(db, 'communityTopics'), payload);
+
+        // Notificar a todos los miembros de la propiedad
+        try {
+            const property = await getPropertyById(propertyId);
+            if (property && property.allowedEmails) {
+                // Obtenemos los UIDs de los usuarios que coincidan con los correos permitidos
+                const usersRef = collection(db, 'users');
+                const usersSnap = await getDocs(usersRef);
+
+                for (const userDoc of usersSnap.docs) {
+                    const userData = userDoc.data();
+                    const userEmail = userData.email?.toLowerCase();
+
+                    if (userEmail && property.allowedEmails.includes(userEmail) && userDoc.id !== user.uid) {
+                        await notificationService.createNotification({
+                            userId: userDoc.id,
+                            type: 'new_topic',
+                            data: {
+                                topicId: docRef.id,
+                                topicTitle: title,
+                                userName: user.displayName || 'Usuario'
+                            }
+                        });
+                    }
+                }
+            }
+        } catch (e) {
+            console.error('Error sending community notifications:', e);
+        }
+
         return { success: true, id: docRef.id };
     } catch (error) {
         console.error('Error creating topic:', error);

@@ -277,7 +277,9 @@ export const strings = {
       requestedBy: "Solicitado por"
     },
     upcoming: "Próximas Reservas",
-    past: "Reservas Pasadas"
+    past: "Reservas Pasadas",
+    btnShare: "Compartir Reserva",
+    shareMessage: (name: string, date: string) => `¡Hola! Aquí están los detalles de la reserva de ${name} para el ${date}. Ver en Lof App:`
   },
   stay: {
     title: "¿Cómo estuvo tu estadía?",
@@ -533,6 +535,8 @@ export const strings = {
       new_expense: (title: string) => `Nuevo gasto registrado: ${title}`,
       added_to_property: (name: string) => `Has sido incluido en la propiedad: ${name}`,
       payment_reported: (name: string) => `${name} avisó que pagó su cuota`,
+      new_topic: (name: string, title: string) => `${name} publicó un nuevo tema: ${title}`,
+      booking_updated: (name: string) => `${name} ha modificado su reserva`,
     }
   },
   footer: {
@@ -560,6 +564,8 @@ export const strings = {
     pin: "Destacar",
     unpin: "Quitar destacado",
     pinnedTopics: "Temas Destacados",
+    btnShare: "Compartir",
+    shareMessage: (title: string) => `Mira este tema en la comunidad del Lof: "${title}". Ver más en:`
   },
   payments: {
     title: "Caja de Pagos",

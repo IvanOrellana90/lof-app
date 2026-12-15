@@ -37,6 +37,10 @@ const NotificationItem: React.FC<NotificationItemProps> = ({ notification, onMar
         return typeStrings.booking_change_approved;
       case 'booking_change_rejected':
         return typeStrings.booking_change_rejected;
+      case 'new_topic':
+        return typeStrings.new_topic(data?.userName || 'Usuario', data?.topicTitle || 'Tema');
+      case 'booking_updated':
+        return typeStrings.booking_updated(data?.userName || 'Usuario');
       default:
         return 'Notificación';
     }
