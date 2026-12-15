@@ -242,7 +242,7 @@ const Settings = () => {
 
   return (
     <div className="px-4 py-6 md:py-8 pb-40">
-      <div className="max-w-3xl space-y-6">
+      <div className="space-y-6">
 
         <div>
           <h1 className="text-2xl md:text-3xl text-slate-900">{strings.nav.settings}</h1>
@@ -272,7 +272,8 @@ const Settings = () => {
               </span>
             </div>
 
-            <div className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
+              <div className="lg:col-span-2 space-y-6">
               <p className="text-sm text-slate-500">
                 {strings.settings.membersDesc}
               </p>
@@ -296,8 +297,9 @@ const Settings = () => {
                   <Plus size={20} />
                 </button>
               </form>
+              </div>
 
-              <div className="space-y-2">
+              <div className="lg:col-span-3 space-y-2">
                 {allowedEmails.length === 0 && (
                   <p className="text-center text-slate-400 text-sm italic py-4">
                     {strings.settings.noMembers}
@@ -362,35 +364,31 @@ const Settings = () => {
             <h3 className="flex items-center gap-2 font-bold text-lg text-slate-800 mb-6 pb-2 border-b border-slate-100">
               <CreditCard className="text-lof-600" size={20} /> {strings.settings.bankDetailsTitle}
             </h3>
-            <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Nombre Titular</label>
                 <input type="text" value={formData.bankDetails?.accountName || ''} onChange={(e) => handleTextChange('accountName', e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none" />
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">RUT</label>
-                  <input type="text" value={formData.bankDetails?.rut || ''} onChange={(e) => handleTextChange('rut', e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Banco</label>
-                  <input type="text" value={formData.bankDetails?.bankName || ''} onChange={(e) => handleTextChange('bankName', e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none" placeholder="Ej: Banco de Chile" />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Tipo de Cuenta</label>
-                  <input type="text" value={formData.bankDetails?.accountType || ''} onChange={(e) => handleTextChange('accountType', e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none" placeholder="Ej: Cta Corriente" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Número de Cuenta</label>
-                  <input type="text" value={formData.bankDetails?.accountNumber || ''} onChange={(e) => handleTextChange('accountNumber', e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none" />
-                </div>
-              </div>
+                            </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">RUT</label>
+                <input type="text" value={formData.bankDetails?.rut || ''} onChange={(e) => handleTextChange('rut', e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none" />
+                              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Banco</label>
+                <input type="text" value={formData.bankDetails?.bankName || ''} onChange={(e) => handleTextChange('bankName', e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none" placeholder="Ej: Banco de Chile" />
+                              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Tipo de Cuenta</label>
+                <input type="text" value={formData.bankDetails?.accountType || ''} onChange={(e) => handleTextChange('accountType', e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none" placeholder="Ej: Cta Corriente" />
+                              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Número de Cuenta</label>
+                <input type="text" value={formData.bankDetails?.accountNumber || ''} onChange={(e) => handleTextChange('accountNumber', e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none" />
+                              </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">{strings.settings.notificationEmail}</label>
                 <input type="email" value={formData.bankDetails?.email || ''} onChange={(e) => handleTextChange('email', e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none" />
-              </div>
+                            </div>
             </div>
           </div>
           </div>
@@ -399,93 +397,97 @@ const Settings = () => {
         {tab === 'rentals' && (
           <div className="space-y-6">
           {/* CARD 3: PRECIOS Y REGLAS */}
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-8">
-            <div>
-              <h3 className="flex items-center gap-2 font-bold text-lg text-slate-800 mb-4 pb-2 border-b border-slate-100">
-                <DollarSign className="text-lof-600" size={20} /> {strings.settings.pricesTitle}
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-10 gap-y-8">
+              <div className="space-y-8">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">{strings.settings.adults}</label>
-                  <input type="number" value={formData.prices.adultPerDay} onChange={(e) => handleNumberChange('prices', 'adultPerDay', e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">{strings.settings.children}</label>
-                  <input type="number" value={formData.prices.childPerDay} onChange={(e) => handleNumberChange('prices', 'childPerDay', e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none" />
-                </div>
-              </div>
-            </div>
-
-            {/* COSTOS FIJOS */}
-            <div>
-              <h3 className="flex items-center gap-2 font-bold text-lg text-slate-800 mb-4 pb-2 border-b border-slate-100">
-                <Receipt className="text-lof-600" size={20} /> {strings.settings.fixedCostsTitle}
-              </h3>
-              <p className="text-sm text-slate-500 mb-4">
-                {strings.settings.fixedCostsDesc}
-              </p>
-
-              <div className="space-y-3 mb-4">
-                {(formData.fixedCosts || []).map((cost) => (
-                  <div key={cost.id} className="flex flex-wrap gap-3">
-                    <input
-                      type="text"
-                      value={cost.name}
-                      onChange={(e) => handleFixedCostChange(cost.id, 'name', e.target.value)}
-                      placeholder="Nombre (ej: Limpieza)"
-                      className="flex-1 min-w-[12rem] p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none"
-                    />
-                    <input
-                      type="number"
-                      value={cost.value}
-                      onChange={(e) => handleFixedCostChange(cost.id, 'value', Number(e.target.value))}
-                      placeholder="Monto"
-                      className="w-32 p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none"
-                    />
-                    <label className="flex items-center gap-2 cursor-pointer bg-slate-50 px-3 border border-slate-200 rounded-xl hover:bg-slate-100 transition-colors">
-                      <input
-                        type="checkbox"
-                        checked={cost.isOptional}
-                        onChange={(e) => handleFixedCostChange(cost.id, 'isOptional', e.target.checked)}
-                        className="w-4 h-4 text-lof-600 rounded border-slate-300 focus:ring-lof-500"
-                      />
-                      <span className="text-xs font-medium text-slate-600 uppercase tracking-tight">Opcional</span>
-                    </label>
-                    <button
-                      onClick={() => removeFixedCost(cost.id)}
-                      className="p-3 text-danger-600 hover:bg-danger-50 rounded-xl transition-colors"
-                      title="Eliminar"
-                    >
-                      <Trash2 size={18} />
-                    </button>
+                  <h3 className="flex items-center gap-2 font-bold text-lg text-slate-800 mb-4 pb-2 border-b border-slate-100">
+                    <DollarSign className="text-lof-600" size={20} /> {strings.settings.pricesTitle}
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-1">{strings.settings.adults}</label>
+                      <input type="number" value={formData.prices.adultPerDay} onChange={(e) => handleNumberChange('prices', 'adultPerDay', e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none" />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-1">{strings.settings.children}</label>
+                      <input type="number" value={formData.prices.childPerDay} onChange={(e) => handleNumberChange('prices', 'childPerDay', e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none" />
+                    </div>
                   </div>
-                ))}
+                </div>
 
-                {(!formData.fixedCosts || formData.fixedCosts.length === 0) && (
-                  <p className="text-center text-slate-400 text-sm italic py-4">
-                    {strings.settings.noFixedCosts}
-                  </p>
-                )}
+                <div>
+                  <h3 className="flex items-center gap-2 font-bold text-lg text-slate-800 mb-4 pb-2 border-b border-slate-100">
+                    <Baby className="text-lof-600" size={20} /> {strings.settings.rulesTitle}
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-1">{strings.settings.childMaxAge}</label>
+                      <input type="number" value={formData.limits.childMaxAge} onChange={(e) => handleNumberChange('limits', 'childMaxAge', e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none" />
+                      <p className="text-xs text-slate-400 mt-1">{strings.settings.childMaxAgeDesc}</p>
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              <button
-                onClick={addFixedCost}
-                className="flex items-center gap-2 text-lof-600 hover:text-lof-700 font-medium text-sm"
-              >
-                <Plus size={16} /> {strings.settings.addFixedCost}
-              </button>
-            </div>
+              {/* COSTOS FIJOS */}
+              <div>
+                <h3 className="flex items-center gap-2 font-bold text-lg text-slate-800 mb-4 pb-2 border-b border-slate-100">
+                  <Receipt className="text-lof-600" size={20} /> {strings.settings.fixedCostsTitle}
+                </h3>
+                <p className="text-sm text-slate-500 mb-4">
+                  {strings.settings.fixedCostsDesc}
+                </p>
 
-            <div>
-              <h3 className="flex items-center gap-2 font-bold text-lg text-slate-800 mb-4 pb-2 border-b border-slate-100">
-                <Baby className="text-lof-600" size={20} /> {strings.settings.rulesTitle}
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">{strings.settings.childMaxAge}</label>
-                  <input type="number" value={formData.limits.childMaxAge} onChange={(e) => handleNumberChange('limits', 'childMaxAge', e.target.value)} className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none" />
-                  <p className="text-xs text-slate-400 mt-1">{strings.settings.childMaxAgeDesc}</p>
+                <div className="space-y-3 mb-4">
+                  {(formData.fixedCosts || []).map((cost) => (
+                    <div key={cost.id} className="flex flex-wrap gap-3">
+                      <input
+                        type="text"
+                        value={cost.name}
+                        onChange={(e) => handleFixedCostChange(cost.id, 'name', e.target.value)}
+                        placeholder="Nombre (ej: Limpieza)"
+                        className="flex-1 min-w-[12rem] p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none"
+                      />
+                      <input
+                        type="number"
+                        value={cost.value}
+                        onChange={(e) => handleFixedCostChange(cost.id, 'value', Number(e.target.value))}
+                        placeholder="Monto"
+                        className="w-32 p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none"
+                      />
+                      <label className="flex items-center gap-2 cursor-pointer bg-slate-50 px-3 border border-slate-200 rounded-xl hover:bg-slate-100 transition-colors">
+                        <input
+                          type="checkbox"
+                          checked={cost.isOptional}
+                          onChange={(e) => handleFixedCostChange(cost.id, 'isOptional', e.target.checked)}
+                          className="w-4 h-4 text-lof-600 rounded border-slate-300 focus:ring-lof-500"
+                        />
+                        <span className="text-xs font-medium text-slate-600 uppercase tracking-tight">Opcional</span>
+                      </label>
+                      <button
+                        onClick={() => removeFixedCost(cost.id)}
+                        className="p-3 text-danger-600 hover:bg-danger-50 rounded-xl transition-colors"
+                        title="Eliminar"
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    </div>
+                  ))}
+
+                  {(!formData.fixedCosts || formData.fixedCosts.length === 0) && (
+                    <p className="text-center text-slate-400 text-sm italic py-4">
+                      {strings.settings.noFixedCosts}
+                    </p>
+                  )}
                 </div>
+
+                <button
+                  onClick={addFixedCost}
+                  className="flex items-center gap-2 text-lof-600 hover:text-lof-700 font-medium text-sm"
+                >
+                  <Plus size={16} /> {strings.settings.addFixedCost}
+                </button>
               </div>
             </div>
           </div>
