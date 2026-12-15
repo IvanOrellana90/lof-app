@@ -18,7 +18,8 @@ import {
   Trash2,
   Download,
   Hourglass,
-  Share2
+  Share2,
+  AlertTriangle
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSettings } from '../context/SettingsContext';
@@ -42,6 +43,9 @@ import ConfirmationModal, { type ConfirmationType } from '../components/ui/Confi
 import PricingRules from '../features/dashboard/PricingRules';
 import { formatCLP } from '../lib/format';
 
+/** Reservas que muestra "Estado del calendario" antes de pedir "Ver más". */
+const LIST_PAGE_SIZE = 6;
+
 const Bookings = () => {
   const { user } = useAuth();
   const { propertyId } = useParams();
@@ -59,6 +63,8 @@ const Bookings = () => {
   const [existingBookings, setExistingBookings] = useState<Booking[]>([]);
   const [isPropertyAdmin, setIsPropertyAdmin] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [listTab, setListTab] = useState<'upcoming' | 'past'>('upcoming');
+  const [listLimit, setListLimit] = useState(LIST_PAGE_SIZE);
 
   // Nuevo: Estados para edición
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
@@ -149,12 +155,9 @@ const Bookings = () => {
 
   // --- LÓGICA DEL CALENDARIO (BLOQUEOS) ---
   // Bloqueamos días pasados Y cualquier reserva (ya sea pendiente o confirmada)
-  // Al editar una estadía que ya empezó o terminó, el calendario deja elegir desde su fecha
-  // original (si no, nunca se podría corregir una reserva pasada). El admin aprueba el cambio.
-  const earliestSelectable =
-    editingBooking && editingBooking.startDate < new Date() ? editingBooking.startDate : new Date();
+  // Los días pasados SÍ se pueden elegir: es mejor registrar una estadía que ya ocurrió (con
+  // advertencia y aprobación de un admin) que dejarla fuera del seguimiento.
   const disabledDays = [
-    { before: earliestSelectable },
     // CAMBIO IMPORTANTE: Filtramos para que las rechazadas NO bloqueen el calendario
     // Y también filtramos la que estamos editando para que no bloquee sus propios días
     ...existingBookings
@@ -217,6 +220,9 @@ const Bookings = () => {
   const needsReason = editingBooking?.status === 'confirmed' && editingBooking.startDate < new Date();
 
   const totalDays = range?.from && range?.to ? differenceInDays(range.to, range.from) : 0;
+  // Estadía que ya empezó/ocurrió. Si es una corrección de algo confirmado, ya pide motivo (needsReason).
+  const isRetroactive = !!range?.from && startOfDay(range.from) < startOfDay(new Date());
+  const showRetroWarning = isRetroactive && !needsReason;
 
   // Costo variable (días × personas)
   const variableCost = totalDays * (
@@ -325,6 +331,26 @@ const Bookings = () => {
       });
     }
     setIsSubmitting(false);
+  };
+
+  // Registrar una estadía pasada pide confirmación explícita antes de enviar.
+  const requestReservation = () => {
+    if (showRetroWarning) {
+      const r = strings.bookings.retro;
+      setConfirmModal({
+        isOpen: true,
+        title: r.confirmTitle,
+        description: r.confirmDesc,
+        type: 'warning',
+        confirmLabel: r.confirmLabel,
+        onConfirm: () => {
+          setConfirmModal(prev => ({ ...prev, isOpen: false }));
+          handleReservation();
+        }
+      });
+      return;
+    }
+    handleReservation();
   };
 
   const handleEditInit = (booking: Booking) => {
@@ -710,23 +736,57 @@ const Bookings = () => {
                 );
               };
 
+              const list = listTab === 'upcoming' ? upcoming : past;
+              const visible = list.slice(0, listLimit);
+              const tabs = [
+                { id: 'upcoming' as const, label: strings.bookings.upcoming, count: upcoming.length },
+                { id: 'past' as const, label: strings.bookings.past, count: past.length },
+              ];
+
               return (
-                <div className="space-y-6">
-                  {upcoming.length > 0 && (
-                    <div className="space-y-3">
-                      <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.1em] px-1">
-                        {strings.bookings.upcoming}
-                      </h4>
-                      {upcoming.map(renderBookingCard)}
-                    </div>
+                <div className="space-y-4">
+                  <div role="tablist" className="flex gap-1 p-1 bg-slate-100 rounded-xl w-fit max-w-full">
+                    {tabs.map(t => (
+                      <button
+                        key={t.id}
+                        role="tab"
+                        aria-selected={listTab === t.id}
+                        onClick={() => { setListTab(t.id); setListLimit(LIST_PAGE_SIZE); }}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${listTab === t.id ? 'bg-white text-lof-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                      >
+                        {t.label} <span className="tabular-nums opacity-60">({t.count})</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {list.length === 0 ? (
+                    <p className="text-slate-500 text-sm px-1">
+                      {listTab === 'upcoming' ? strings.bookings.noUpcoming : strings.bookings.noPast}
+                    </p>
+                  ) : (
+                    <div className="space-y-3">{visible.map(renderBookingCard)}</div>
                   )}
 
-                  {past.length > 0 && (
-                    <div className="space-y-3">
-                      <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.1em] px-1 pt-2">
-                        {strings.bookings.past}
-                      </h4>
-                      {past.map(renderBookingCard)}
+                  {list.length > LIST_PAGE_SIZE && (
+                    <div className="flex items-center justify-center gap-4">
+                      {list.length > listLimit && (
+                        <button
+                          type="button"
+                          onClick={() => setListLimit(l => l + LIST_PAGE_SIZE)}
+                          className="text-sm font-semibold text-lof-600 hover:text-lof-700"
+                        >
+                          {strings.bookings.showMore(Math.min(LIST_PAGE_SIZE, list.length - listLimit))}
+                        </button>
+                      )}
+                      {listLimit > LIST_PAGE_SIZE && (
+                        <button
+                          type="button"
+                          onClick={() => setListLimit(LIST_PAGE_SIZE)}
+                          className="text-sm font-semibold text-slate-500 hover:text-slate-700"
+                        >
+                          {strings.bookings.showLess}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -735,224 +795,237 @@ const Bookings = () => {
           </div>
         </div>
 
-        {/* === COLUMNA DERECHA: FORMULARIO === */}
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 h-fit">
-          <h3 className="font-bold text-slate-800 mb-6 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <CalendarIcon size={20} className="text-lof-600" />
-              {editingBooking ? 'Editar Reserva' : strings.bookings.summaryTitle}
-            </div>
-            {editingBooking && (
-              <span className="text-[10px] bg-warning-100 text-warning-700 px-2 py-0.5 rounded-full uppercase font-bold tracking-widest animate-pulse">
-                Modo Edición
-              </span>
-            )}
-          </h3>
-
-          <div className="space-y-6">
-
-            {/* Fechas Seleccionadas */}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
-                <span className="block text-xs text-slate-500 mb-1">{strings.bookings.checkIn}</span>
-                <span className="block font-medium text-slate-900">
-                  {range?.from ? format(range.from, 'dd/MM/yyyy') : '-'}
+        {/* === COLUMNA DERECHA: FORMULARIO + TARIFAS === */}
+        <div className="space-y-6 h-fit">
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 h-fit">
+            <h3 className="font-bold text-slate-800 mb-6 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CalendarIcon size={20} className="text-lof-600" />
+                {editingBooking ? 'Editar Reserva' : strings.bookings.summaryTitle}
+              </div>
+              {editingBooking && (
+                <span className="text-[10px] bg-warning-100 text-warning-700 px-2 py-0.5 rounded-full uppercase font-bold tracking-widest animate-pulse">
+                  Modo Edición
                 </span>
-              </div>
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
-                <span className="block text-xs text-slate-500 mb-1">{strings.bookings.checkOut}</span>
-                <span className="block font-medium text-slate-900">
-                  {range?.to ? format(range.to, 'dd/MM/yyyy') : '-'}
-                </span>
-              </div>
-            </div>
+              )}
+            </h3>
 
-            <hr className="border-slate-100" />
+            <div className="space-y-6">
 
-            {/* Contadores */}
-            <div className="space-y-4">
-              {/* Adultos */}
-              <div className="flex justify-between items-center">
-                <div className="flex items-center gap-3">
-                  <div className="bg-lof-100 p-2 rounded-full text-lof-600">
-                    <Users size={18} />
-                  </div>
-                  <div>
-                    <p className="font-medium text-slate-900">{strings.bookings.adultsLabel}</p>
-                    <p className="text-xs text-slate-500">${PRICE_ADULT.toLocaleString('es-CL')} / día</p>
-                  </div>
+              {/* Fechas Seleccionadas */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                  <span className="block text-xs text-slate-500 mb-1">{strings.bookings.checkIn}</span>
+                  <span className="block font-medium text-slate-900">
+                    {range?.from ? format(range.from, 'dd/MM/yyyy') : '-'}
+                  </span>
                 </div>
-                <div className="flex items-center gap-3 bg-slate-50 rounded-lg p-1 border border-slate-200">
-                  <button onClick={() => updateCount('adults', -1)} className="w-8 h-8 flex items-center justify-center bg-white rounded shadow-sm hover:bg-slate-50 text-slate-600">
-                    <Minus size={14} />
-                  </button>
-                  <span className="font-bold w-4 text-center">{counts.adults}</span>
-                  <button onClick={() => updateCount('adults', 1)} className="w-8 h-8 flex items-center justify-center bg-white rounded shadow-sm hover:bg-slate-50 text-slate-600">
-                    <Plus size={14} />
-                  </button>
-                </div>
-              </div>
-
-              {/* Niños */}
-              <div className="flex justify-between items-center">
-                <div className="flex items-center gap-3">
-                  <div className="bg-lof-100 p-2 rounded-full text-lof-700">
-                    <Baby size={18} />
-                  </div>
-                  <div>
-                    <p className="font-medium text-slate-900">
-                      {strings.bookings.childrenLabel} ({'>'} {settings.limits.childMaxAge})
-                    </p>
-                    <p className="text-xs text-success-600 font-medium">
-                      {PRICE_CHILD === 0 ? strings.bookings.freeLabel : `$${PRICE_CHILD} / día`}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 bg-slate-50 rounded-lg p-1 border border-slate-200">
-                  <button onClick={() => updateCount('children', -1)} className="w-8 h-8 flex items-center justify-center bg-white rounded shadow-sm hover:bg-slate-50 text-slate-600">
-                    <Minus size={14} />
-                  </button>
-                  <span className="font-bold w-4 text-center">{counts.children}</span>
-                  <button onClick={() => updateCount('children', 1)} className="w-8 h-8 flex items-center justify-center bg-white rounded shadow-sm hover:bg-slate-50 text-slate-600">
-                    <Plus size={14} />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <hr className="border-slate-100" />
-
-            {/* Total Precio */}
-            {totalDays > 0 ? (
-              <div className="bg-lof-50 p-4 rounded-xl border border-lof-100">
-                {/* Desglose de costos */}
-                <div className="space-y-2 mb-3">
-                  <div className="flex justify-between items-center text-sm">
-                    <span className="text-slate-600">{strings.bookings.variableCost} ({totalDays} {strings.bookings.totalDays})</span>
-                    <span className="font-medium text-slate-800">${variableCost.toLocaleString('es-CL')}</span>
-                  </div>
-
-                  {/* Costos Obligatorios */}
-                  {activeFixedCosts.filter(c => !c.isOptional).map((cost) => (
-                    <div key={cost.id} className="flex justify-between items-center text-sm">
-                      <span className="text-slate-600">{cost.name}</span>
-                      <span className="font-medium text-slate-800">${cost.value.toLocaleString('es-CL')}</span>
-                    </div>
-                  ))}
-
-                  {/* Costos Opcionales (Seleccionables) */}
-                  {activeFixedCosts.filter(c => c.isOptional).length > 0 && (
-                    <div className="pt-2 space-y-2">
-                      <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Servicios Opcionales</p>
-                      {activeFixedCosts.filter(c => c.isOptional).map((cost) => (
-                        <label key={cost.id} className="flex items-center justify-between p-2 rounded-lg border border-slate-100 hover:bg-white cursor-pointer transition-all">
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="checkbox"
-                              checked={selectedOptionalIds.includes(cost.id)}
-                              onChange={(e) => {
-                                if (e.target.checked) {
-                                  setSelectedOptionalIds([...selectedOptionalIds, cost.id]);
-                                } else {
-                                  setSelectedOptionalIds(selectedOptionalIds.filter(id => id !== cost.id));
-                                }
-                              }}
-                              className="w-4 h-4 text-lof-600 rounded border-slate-300 focus:ring-lof-500"
-                            />
-                            <span className="text-sm text-slate-700">{cost.name}</span>
-                          </div>
-                          <span className="text-sm font-bold text-slate-900">${cost.value.toLocaleString('es-CL')}</span>
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <hr className="border-lof-200 mb-3" />
-
-                {/* Total */}
-                <div className="flex justify-between items-center text-lg">
-                  <span className="text-lof-900 font-bold">{strings.bookings.estTotal}</span>
-                  <span className="font-bold text-lof-600 text-2xl">
-                    ${totalCost.toLocaleString('es-CL')}
+                <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                  <span className="block text-xs text-slate-500 mb-1">{strings.bookings.checkOut}</span>
+                  <span className="block font-medium text-slate-900">
+                    {range?.to ? format(range.to, 'dd/MM/yyyy') : '-'}
                   </span>
                 </div>
               </div>
-            ) : (
-              <p className="text-sm text-slate-400 text-center italic">
-                {strings.bookings.helperText}
-              </p>
-            )}
 
-            {usingSnapshot && range?.to && (
-              <p className="text-xs text-slate-500 -mt-2">{strings.bookings.change.ratesNote}</p>
-            )}
+              <hr className="border-slate-100" />
 
-            {needsReason && range?.to && (
-              <div>
-                <label htmlFor="change-reason" className="block text-sm font-semibold text-slate-800 mb-1.5">
-                  {strings.bookings.change.reasonLabel}
-                </label>
-                <textarea
-                  id="change-reason"
-                  value={changeReason}
-                  onChange={e => setChangeReason(e.target.value)}
-                  maxLength={300}
-                  rows={3}
-                  placeholder={strings.bookings.change.reasonHint}
-                  className="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-lof-500"
-                />
+              {/* Contadores */}
+              <div className="space-y-4">
+                {/* Adultos */}
+                <div className="flex justify-between items-center">
+                  <div className="flex items-center gap-3">
+                    <div className="bg-lof-100 p-2 rounded-full text-lof-600">
+                      <Users size={18} />
+                    </div>
+                    <div>
+                      <p className="font-medium text-slate-900">{strings.bookings.adultsLabel}</p>
+                      <p className="text-xs text-slate-500">${PRICE_ADULT.toLocaleString('es-CL')} / día</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 bg-slate-50 rounded-lg p-1 border border-slate-200">
+                    <button onClick={() => updateCount('adults', -1)} className="w-8 h-8 flex items-center justify-center bg-white rounded shadow-sm hover:bg-slate-50 text-slate-600">
+                      <Minus size={14} />
+                    </button>
+                    <span className="font-bold w-4 text-center">{counts.adults}</span>
+                    <button onClick={() => updateCount('adults', 1)} className="w-8 h-8 flex items-center justify-center bg-white rounded shadow-sm hover:bg-slate-50 text-slate-600">
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Niños */}
+                <div className="flex justify-between items-center">
+                  <div className="flex items-center gap-3">
+                    <div className="bg-lof-100 p-2 rounded-full text-lof-700">
+                      <Baby size={18} />
+                    </div>
+                    <div>
+                      <p className="font-medium text-slate-900">
+                        {strings.bookings.childrenLabel} ({'>'} {settings.limits.childMaxAge})
+                      </p>
+                      <p className="text-xs text-success-600 font-medium">
+                        {PRICE_CHILD === 0 ? strings.bookings.freeLabel : `$${PRICE_CHILD} / día`}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 bg-slate-50 rounded-lg p-1 border border-slate-200">
+                    <button onClick={() => updateCount('children', -1)} className="w-8 h-8 flex items-center justify-center bg-white rounded shadow-sm hover:bg-slate-50 text-slate-600">
+                      <Minus size={14} />
+                    </button>
+                    <span className="font-bold w-4 text-center">{counts.children}</span>
+                    <button onClick={() => updateCount('children', 1)} className="w-8 h-8 flex items-center justify-center bg-white rounded shadow-sm hover:bg-slate-50 text-slate-600">
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                </div>
               </div>
-            )}
 
-            {/* Botón Principal */}
-            <div className="space-y-3 pt-2">
-              <button
-                onClick={handleReservation}
-                disabled={!range?.to || isSubmitting}
-                className="w-full flex items-center justify-center gap-2 bg-lof-600 disabled:bg-slate-300 disabled:cursor-not-allowed hover:bg-lof-700 text-white py-3.5 px-4 rounded-xl font-bold transition-all shadow-lg shadow-lof-500/20 disabled:shadow-none"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="animate-spin" size={20} />
-                    {strings.bookings.processing}
-                  </>
-                ) : (
-                  editingBooking ? 'Actualizar Reserva' : strings.bookings.btnReserve
+              <hr className="border-slate-100" />
+
+              {/* Total Precio */}
+              {totalDays > 0 ? (
+                <div className="bg-lof-50 p-4 rounded-xl border border-lof-100">
+                  {/* Desglose de costos */}
+                  <div className="space-y-2 mb-3">
+                    <div className="flex justify-between items-center text-sm">
+                      <span className="text-slate-600">{strings.bookings.variableCost} ({totalDays} {strings.bookings.totalDays})</span>
+                      <span className="font-medium text-slate-800">${variableCost.toLocaleString('es-CL')}</span>
+                    </div>
+
+                    {/* Costos Obligatorios */}
+                    {activeFixedCosts.filter(c => !c.isOptional).map((cost) => (
+                      <div key={cost.id} className="flex justify-between items-center text-sm">
+                        <span className="text-slate-600">{cost.name}</span>
+                        <span className="font-medium text-slate-800">${cost.value.toLocaleString('es-CL')}</span>
+                      </div>
+                    ))}
+
+                    {/* Costos Opcionales (Seleccionables) */}
+                    {activeFixedCosts.filter(c => c.isOptional).length > 0 && (
+                      <div className="pt-2 space-y-2">
+                        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Servicios Opcionales</p>
+                        {activeFixedCosts.filter(c => c.isOptional).map((cost) => (
+                          <label key={cost.id} className="flex items-center justify-between p-2 rounded-lg border border-slate-100 hover:bg-white cursor-pointer transition-all">
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={selectedOptionalIds.includes(cost.id)}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setSelectedOptionalIds([...selectedOptionalIds, cost.id]);
+                                  } else {
+                                    setSelectedOptionalIds(selectedOptionalIds.filter(id => id !== cost.id));
+                                  }
+                                }}
+                                className="w-4 h-4 text-lof-600 rounded border-slate-300 focus:ring-lof-500"
+                              />
+                              <span className="text-sm text-slate-700">{cost.name}</span>
+                            </div>
+                            <span className="text-sm font-bold text-slate-900">${cost.value.toLocaleString('es-CL')}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <hr className="border-lof-200 mb-3" />
+
+                  {/* Total */}
+                  <div className="flex justify-between items-center text-lg">
+                    <span className="text-lof-900 font-bold">{strings.bookings.estTotal}</span>
+                    <span className="font-bold text-lof-600 text-2xl">
+                      ${totalCost.toLocaleString('es-CL')}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-slate-400 text-center italic">
+                  {strings.bookings.helperText}
+                </p>
+              )}
+
+              {usingSnapshot && range?.to && (
+                <p className="text-xs text-slate-500 -mt-2">{strings.bookings.change.ratesNote}</p>
+              )}
+
+              {needsReason && range?.to && (
+                <div>
+                  <label htmlFor="change-reason" className="block text-sm font-semibold text-slate-800 mb-1.5">
+                    {strings.bookings.change.reasonLabel}
+                  </label>
+                  <textarea
+                    id="change-reason"
+                    value={changeReason}
+                    onChange={e => setChangeReason(e.target.value)}
+                    maxLength={300}
+                    rows={3}
+                    placeholder={strings.bookings.change.reasonHint}
+                    className="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-lof-500"
+                  />
+                </div>
+              )}
+
+              {/* Advertencia: estadía que ya ocurrió */}
+              {showRetroWarning && (
+                <div role="alert" className="flex gap-3 rounded-xl border border-warning-200 bg-warning-50 p-3 text-sm">
+                  <AlertTriangle size={18} className="shrink-0 text-warning-600 mt-0.5" />
+                  <div>
+                    <p className="font-semibold text-warning-800">{strings.bookings.retro.title}</p>
+                    <p className="text-warning-700 mt-0.5">{strings.bookings.retro.desc}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Botón Principal */}
+              <div className="space-y-3 pt-2">
+                <button
+                  onClick={requestReservation}
+                  disabled={!range?.to || isSubmitting}
+                  className="w-full flex items-center justify-center gap-2 bg-lof-600 disabled:bg-slate-300 disabled:cursor-not-allowed hover:bg-lof-700 text-white py-3.5 px-4 rounded-xl font-bold transition-all shadow-lg shadow-lof-500/20 disabled:shadow-none"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="animate-spin" size={20} />
+                      {strings.bookings.processing}
+                    </>
+                  ) : (
+                    editingBooking ? 'Actualizar Reserva' : strings.bookings.btnReserve
+                  )}
+                </button>
+
+                {editingBooking && !isSubmitting && (
+                  <button
+                    onClick={() => {
+                      setEditingBooking(null);
+                      setChangeReason('');
+                      setRange(undefined);
+                      setCounts({ adults: 1, children: 0 });
+                      setSelectedOptionalIds([]);
+                    }}
+                    className="w-full flex items-center justify-center gap-2 text-slate-500 hover:text-slate-700 text-sm py-2 transition-colors font-medium"
+                  >
+                    <X size={14} /> Cancelar edición
+                  </button>
                 )}
-              </button>
 
-              {editingBooking && !isSubmitting && (
-                <button
-                  onClick={() => {
-                    setEditingBooking(null);
-                    setChangeReason('');
-                    setRange(undefined);
-                    setCounts({ adults: 1, children: 0 });
-                    setSelectedOptionalIds([]);
-                  }}
-                  className="w-full flex items-center justify-center gap-2 text-slate-500 hover:text-slate-700 text-sm py-2 transition-colors font-medium"
-                >
-                  <X size={14} /> Cancelar edición
-                </button>
-              )}
+                {range?.to && !isSubmitting && !editingBooking && (
+                  <button
+                    onClick={() => setRange(undefined)}
+                    className="w-full flex items-center justify-center gap-2 text-slate-400 hover:text-danger-500 text-xs py-2 transition-colors"
+                  >
+                    <X size={14} /> {strings.bookings.cleanSelection}
+                  </button>
+                )}
+              </div>
 
-              {range?.to && !isSubmitting && !editingBooking && (
-                <button
-                  onClick={() => setRange(undefined)}
-                  className="w-full flex items-center justify-center gap-2 text-slate-400 hover:text-danger-500 text-xs py-2 transition-colors"
-                >
-                  <X size={14} /> {strings.bookings.cleanSelection}
-                </button>
-              )}
             </div>
-
           </div>
-        </div>
 
-        {/* Tarifas vigentes, a mano justo cuando se decide la reserva. En escritorio cae bajo el formulario. */}
-        <div className="lg:col-start-3">
-          <PricingRules />
+          {/* Tarifas vigentes, a mano justo cuando se decide la reserva. */}
+          <div>
+            <PricingRules />
+          </div>
         </div>
       </div>
 
