@@ -74,6 +74,10 @@ const AttentionCard = ({ bookings, isAdmin, myStatements, paymentsToConfirm, onB
       to: 'account?tab=collections',
     });
   }
+  const changes = bookings.filter(b => b.pendingChange);
+  if (isAdmin && changes.length > 0) {
+    rows.push({ key: 'changes', text: h.pendingChanges(changes.length), action: h.reviewRequests, to: 'bookings' });
+  }
   if (isAdmin && pending.length > 0) {
     rows.push({ key: 'requests', text: h.pendingRequests(pending.length), action: h.reviewRequests, to: 'bookings' });
   }
@@ -92,6 +96,18 @@ const AttentionCard = ({ bookings, isAdmin, myStatements, paymentsToConfirm, onB
         })
       );
   }
+
+  // ── Mis cambios en revisión ──
+  changes
+    .filter(b => b.userId === user?.uid && !isAdmin)
+    .forEach(b =>
+      rows.push({
+        key: `change-${b.id}`,
+        text: h.myPendingChange(`${formatShortDate(b.startDate, language)} – ${formatShortDate(b.endDate, language)}`),
+        action: h.viewBooking,
+        to: 'bookings',
+      })
+    );
 
   // ── Estadías terminadas que falta cerrar (para todos, incluido admin) ──
   bookings

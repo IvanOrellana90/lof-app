@@ -193,9 +193,10 @@ describe('bookings', () => {
     await assertFails(updateDoc(doc(as('member'), 'bookings/b1'), { status: 'confirmed', totalCost: 1 }));
     await assertSucceeds(updateDoc(doc(as('admin'), 'bookings/b2'), { status: 'confirmed' }));
   });
-  test('el miembro edita lo suyo volviendo a pending, no lo ajeno', async () => {
-    await assertSucceeds(updateDoc(doc(as('member'), 'bookings/b1'), { status: 'pending', totalCost: 1500 }));
+  test('el miembro edita en el lugar solo su reserva PENDIENTE, no la ajena ni una confirmada', async () => {
+    await assertSucceeds(updateDoc(doc(as('member2'), 'bookings/b2'), { status: 'pending', totalCost: 2500 }));
     await assertFails(updateDoc(doc(as('member'), 'bookings/b2'), { status: 'pending' }));
+    await assertFails(updateDoc(doc(as('member'), 'bookings/b1'), { status: 'pending', totalCost: 1500 }));
   });
   test('borrar: dueño o admin, no otro miembro', async () => {
     await assertFails(deleteDoc(doc(as('member2'), 'bookings/b1')));
@@ -242,6 +243,68 @@ describe('bookings', () => {
       await assertFails(updateDoc(doc(as('member'), 'bookings/past'), { feedback: feedback({ mood: 'excelente' }) }));
       await assertFails(updateDoc(doc(as('member'), 'bookings/past'), { feedback: feedback({ comment: 'x'.repeat(1001) }) }));
       await assertFails(updateDoc(doc(as('member'), 'bookings/past'), { feedback: { ...feedback(), extra: 1 } }));
+    });
+  });
+
+  describe('solicitud de cambio (pendingChange)', () => {
+    const daysAgo = n => Timestamp.fromDate(new Date(Date.now() - n * 86_400_000));
+    const inDays = n => Timestamp.fromDate(new Date(Date.now() + n * 86_400_000));
+    const change = (over = {}) => ({
+      startDate: inDays(10), endDate: inDays(12), adults: 2, children: 1,
+      selectedOptionalFees: [], totalCost: 90000, requestedAt: Timestamp.now(), ...over,
+    });
+
+    beforeEach(async () => {
+      await env.withSecurityRulesDisabled(async ctx => {
+        const db = ctx.firestore();
+        const base = { propertyId: 'p1', userId: 'member1', totalCost: 60000, adults: 2, children: 0 };
+        await setDoc(doc(db, 'bookings', 'conf'), { ...base, status: 'confirmed', startDate: inDays(5), endDate: inDays(7) });
+        await setDoc(doc(db, 'bookings', 'confPast'), { ...base, status: 'confirmed', startDate: daysAgo(5), endDate: daysAgo(2) });
+        await setDoc(doc(db, 'bookings', 'withChange'), { ...base, status: 'confirmed', startDate: inDays(5), endDate: inDays(7), pendingChange: change() });
+      });
+    });
+
+    test('el dueño pide un cambio sobre una reserva confirmada, futura o ya terminada', async () => {
+      await assertSucceeds(updateDoc(doc(as('member'), 'bookings/conf'), { pendingChange: change() }));
+      await assertSucceeds(updateDoc(doc(as('member'), 'bookings/confPast'), { pendingChange: change({ startDate: daysAgo(5), endDate: daysAgo(3) }) }));
+    });
+    test('pedir el cambio NO modifica los valores aprobados ni el estado (el cobro sigue igual)', async () => {
+      await assertFails(updateDoc(doc(as('member'), 'bookings/conf'), { pendingChange: change(), totalCost: 1 }));
+      await assertFails(updateDoc(doc(as('member'), 'bookings/conf'), { pendingChange: change(), status: 'pending' }));
+      await assertFails(updateDoc(doc(as('member'), 'bookings/conf'), { startDate: inDays(20) }));
+    });
+    test('una reserva confirmada ya no puede volver a pending por la vía vieja', async () => {
+      await assertFails(updateDoc(doc(as('member'), 'bookings/conf'), { status: 'pending', totalCost: 1 }));
+    });
+    test('el dueño retira su solicitud', async () => {
+      await assertSucceeds(updateDoc(doc(as('member'), 'bookings/withChange'), { pendingChange: deleteField() }));
+    });
+    test('otro miembro no puede pedir ni retirar cambios ajenos', async () => {
+      await assertFails(updateDoc(doc(as('member2'), 'bookings/conf'), { pendingChange: change() }));
+      await assertFails(updateDoc(doc(as('member2'), 'bookings/withChange'), { pendingChange: deleteField() }));
+    });
+    test('la propuesta debe ser válida (campos, fechas, personas, costo)', async () => {
+      const db = as('member');
+      await assertFails(updateDoc(doc(db, 'bookings/conf'), { pendingChange: { ...change(), extra: 1 } }));
+      await assertFails(updateDoc(doc(db, 'bookings/conf'), { pendingChange: change({ startDate: inDays(12), endDate: inDays(10) }) }));
+      await assertFails(updateDoc(doc(db, 'bookings/conf'), { pendingChange: change({ adults: 0 }) }));
+      await assertFails(updateDoc(doc(db, 'bookings/conf'), { pendingChange: change({ totalCost: -5 }) }));
+    });
+    test('el cierre de estadía no puede colarse junto con una solicitud', async () => {
+      await assertFails(updateDoc(doc(as('member'), 'bookings/confPast'), {
+        pendingChange: change(),
+        feedback: { mood: 'great', comment: '', submittedAt: Timestamp.now() },
+      }));
+    });
+    test('el admin aprueba aplicando la propuesta y limpiándola', async () => {
+      await assertSucceeds(updateDoc(doc(as('admin'), 'bookings/withChange'), {
+        startDate: inDays(10), endDate: inDays(12), totalCost: 90000, pendingChange: deleteField(),
+      }));
+    });
+    test('el dueño no puede aplicarse a sí mismo la propuesta', async () => {
+      await assertFails(updateDoc(doc(as('member'), 'bookings/withChange'), {
+        startDate: inDays(10), endDate: inDays(12), totalCost: 90000, pendingChange: deleteField(),
+      }));
     });
   });
 });

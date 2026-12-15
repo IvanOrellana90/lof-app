@@ -16,7 +16,8 @@ import {
   Check,
   Ban,
   Trash2,
-  Download
+  Download,
+  Hourglass
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSettings } from '../context/SettingsContext';
@@ -29,12 +30,16 @@ import {
   updateBookingStatus,
   deleteBooking,
   updateBooking,
+  requestBookingChange,
+  cancelBookingChange,
+  resolveBookingChange,
   type Booking
 } from '../services/bookingService';
 import { checkPropertyAdmin } from '../services/propertyService';
 import BookingDetailModal from '../components/BookingDetailModal';
 import ConfirmationModal, { type ConfirmationType } from '../components/ui/ConfirmationModal';
 import PricingRules from '../features/dashboard/PricingRules';
+import { formatCLP } from '../lib/format';
 
 const Bookings = () => {
   const { user } = useAuth();
@@ -115,13 +120,21 @@ const Bookings = () => {
 
   // --- LÓGICA DEL CALENDARIO (BLOQUEOS) ---
   // Bloqueamos días pasados Y cualquier reserva (ya sea pendiente o confirmada)
+  // Al editar una estadía que ya empezó o terminó, el calendario deja elegir desde su fecha
+  // original (si no, nunca se podría corregir una reserva pasada). El admin aprueba el cambio.
+  const earliestSelectable =
+    editingBooking && editingBooking.startDate < new Date() ? editingBooking.startDate : new Date();
   const disabledDays = [
-    { before: new Date() },
+    { before: earliestSelectable },
     // CAMBIO IMPORTANTE: Filtramos para que las rechazadas NO bloqueen el calendario
     // Y también filtramos la que estamos editando para que no bloquee sus propios días
     ...existingBookings
       .filter(b => b.status !== 'rejected' && b.id !== editingBooking?.id)
-      .map(b => ({ from: b.startDate, to: b.endDate }))
+      .map(b => ({ from: b.startDate, to: b.endDate })),
+    // Un cambio solicitado reserva provisoriamente sus fechas nuevas para que nadie más las tome.
+    ...existingBookings
+      .filter(b => b.pendingChange && b.id !== editingBooking?.id)
+      .map(b => ({ from: b.pendingChange!.startDate, to: b.pendingChange!.endDate }))
   ];
 
   // Modificadores para resaltar reservas en el calendario
@@ -196,8 +209,22 @@ const Bookings = () => {
     setIsSubmitting(true);
     const toastId = toast.loading(strings.bookings.processing);
 
+    // Una reserva ya CONFIRMADA no se edita en el lugar: se pide el cambio y la original sigue
+    // vigente (y cobrándose) hasta que un admin lo apruebe.
+    const isChangeRequest = editingBooking?.status === 'confirmed';
+
     let result;
-    if (editingBooking) {
+    if (editingBooking && isChangeRequest) {
+      result = await requestBookingChange(
+        editingBooking,
+        range,
+        counts.adults,
+        counts.children,
+        totalCost,
+        selectedOptionalIds,
+        { uid: user!.uid, name: user!.displayName || 'Usuario' }
+      );
+    } else if (editingBooking) {
       result = await updateBooking(
         editingBooking.id,
         range,
@@ -221,10 +248,15 @@ const Bookings = () => {
     toast.dismiss(toastId);
 
     if (result.success) {
-      toast.success(editingBooking ? "Reserva actualizada" : strings.bookings.successTitle, {
-        description: editingBooking ? "Tu solicitud de cambio está pendiente de aprobación." : strings.bookings.successMsg,
-        duration: 5000,
-      });
+      toast.success(
+        isChangeRequest ? strings.bookings.change.sent : editingBooking ? "Reserva actualizada" : strings.bookings.successTitle,
+        {
+          description: isChangeRequest
+            ? strings.bookings.change.sentDesc
+            : editingBooking ? "Tu solicitud de cambio está pendiente de aprobación." : strings.bookings.successMsg,
+          duration: 5000,
+        }
+      );
 
       // Limpiamos formulario y recargamos la lista
       setRange(undefined);
@@ -242,9 +274,11 @@ const Bookings = () => {
 
   const handleEditInit = (booking: Booking) => {
     setEditingBooking(booking);
-    setRange({ from: booking.startDate, to: booking.endDate });
-    setCounts({ adults: booking.adults, children: booking.children });
-    setSelectedOptionalIds(booking.selectedOptionalFees || []);
+    // Si ya hay una solicitud en revisión, se edita ESA propuesta (no los valores aprobados).
+    const source = booking.pendingChange ?? booking;
+    setRange({ from: source.startDate, to: source.endDate });
+    setCounts({ adults: source.adults, children: source.children });
+    setSelectedOptionalIds(source.selectedOptionalFees || []);
     // Scroll al formulario
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -290,6 +324,49 @@ const Bookings = () => {
           loadData();
         } else {
           toast.error(strings.bookings.toastError);
+        }
+      }
+    });
+  };
+
+  // --- ACCIÓN 3: RESOLVER UNA SOLICITUD DE CAMBIO (admin) O RETIRARLA (dueño) ---
+  const handleChangeDecision = (booking: Booking, approve: boolean) => {
+    const c = strings.bookings.change;
+    setConfirmModal({
+      isOpen: true,
+      title: approve ? c.approve : c.reject,
+      description: approve ? c.approveDesc : c.rejectDesc,
+      type: approve ? 'info' : 'warning',
+      confirmLabel: approve ? strings.bookings.btnApprove : strings.bookings.btnReject,
+      onConfirm: async () => {
+        setConfirmModal(prev => ({ ...prev, isOpen: false }));
+        const res = await resolveBookingChange(booking.id, approve);
+        if (res.success) {
+          toast.success(approve ? c.approved : c.rejected);
+          loadData();
+        } else {
+          toast.error(c.error);
+        }
+      }
+    });
+  };
+
+  const handleCancelChange = (booking: Booking) => {
+    const c = strings.bookings.change;
+    setConfirmModal({
+      isOpen: true,
+      title: c.cancelTitle,
+      description: c.cancelDesc,
+      type: 'warning',
+      confirmLabel: c.cancel,
+      onConfirm: async () => {
+        setConfirmModal(prev => ({ ...prev, isOpen: false }));
+        const res = await cancelBookingChange(booking.id);
+        if (res.success) {
+          toast.success(c.cancelled);
+          loadData();
+        } else {
+          toast.error(c.error);
         }
       }
     });
@@ -436,8 +513,8 @@ const Bookings = () => {
                 }
 
                 return (
+                  <div key={booking.id}>
                   <div
-                    key={booking.id}
                     onClick={() => setSelectedBooking(booking)}
                     className={`flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded-lg border transition-colors cursor-pointer hover:shadow-sm ${cardStyles}`}
                   >
@@ -507,6 +584,58 @@ const Bookings = () => {
                         </div>
                       )}
                     </div>
+                  </div>
+
+                  {/* Cambio en revisión: la reserva de arriba sigue vigente y cobrándose igual */}
+                  {booking.pendingChange && (() => {
+                    const c = strings.bookings.change;
+                    const pc = booking.pendingChange;
+                    const mine = booking.userId === user?.uid;
+                    const dates = `${format(pc.startDate, 'dd MMM', { locale: es })} - ${format(pc.endDate, 'dd MMM', { locale: es })}`;
+                    return (
+                      <div className="mt-2 sm:ml-12 rounded-lg border border-warning-200 bg-warning-50 p-3 text-sm">
+                        <p className="flex items-center gap-2 font-semibold text-warning-800 capitalize">
+                          <Hourglass size={14} /> {c.badge}
+                        </p>
+                        <p className="text-slate-700 mt-1 capitalize">
+                          {c.proposed(dates)} · {pc.adults} {strings.bookings.adultsLabel}, {pc.children} {strings.bookings.childrenLabel}
+                        </p>
+                        {(isPropertyAdmin || mine) && (
+                          <p className="text-xs text-slate-500 mt-0.5">{c.adminNote(formatCLP(booking.totalCost), formatCLP(pc.totalCost))}</p>
+                        )}
+                        {mine && <p className="text-xs text-slate-500 mt-0.5">{c.keepsOriginal}</p>}
+                        <div className="flex flex-wrap gap-2 mt-3">
+                          {isPropertyAdmin && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleChangeDecision(booking, true)}
+                                className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-success-100 text-success-700 hover:bg-success-200 text-xs font-bold transition-colors"
+                              >
+                                <Check size={14} /> {c.approve}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleChangeDecision(booking, false)}
+                                className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-danger-100 text-danger-700 hover:bg-danger-200 text-xs font-bold transition-colors"
+                              >
+                                <Ban size={14} /> {c.reject}
+                              </button>
+                            </>
+                          )}
+                          {mine && (
+                            <button
+                              type="button"
+                              onClick={() => handleCancelChange(booking)}
+                              className="px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold transition-colors"
+                            >
+                              {c.cancel}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
                   </div>
                 );
               };

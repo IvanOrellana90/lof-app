@@ -9,7 +9,8 @@ import {
   doc,
   getDoc,
   updateDoc,
-  deleteDoc
+  deleteDoc,
+  deleteField
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { notificationService } from './notificationService';
@@ -36,6 +37,35 @@ const mapFeedback = (raw: unknown): StayFeedback | undefined => {
   };
 };
 
+/**
+ * Cambio solicitado sobre una reserva CONFIRMADA. Mientras un admin no lo aprueba, la reserva
+ * conserva sus valores aprobados (y por lo tanto su cobro): editar ya no la saca de la cuota.
+ */
+export interface BookingChange {
+  startDate: Date;
+  endDate: Date;
+  adults: number;
+  children: number;
+  selectedOptionalFees: string[];
+  totalCost: number;
+  requestedAt: Date;
+}
+
+const mapChange = (raw: unknown): BookingChange | undefined => {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const c = raw as Record<string, { toDate?: () => Date } & unknown>;
+  const toDate = (v: unknown) => (v && typeof (v as { toDate?: unknown }).toDate === 'function' ? (v as { toDate: () => Date }).toDate() : new Date());
+  return {
+    startDate: toDate(c.startDate),
+    endDate: toDate(c.endDate),
+    adults: Number(c.adults) || 1,
+    children: Number(c.children) || 0,
+    selectedOptionalFees: (c.selectedOptionalFees as unknown as string[]) || [],
+    totalCost: Number(c.totalCost) || 0,
+    requestedAt: toDate(c.requestedAt),
+  };
+};
+
 export interface Booking {
   id: string;
   propertyId: string;
@@ -51,6 +81,8 @@ export interface Booking {
   selectedOptionalFees: string[];
   /** Presente cuando la estadía ya se cerró. */
   feedback?: StayFeedback;
+  /** Cambio solicitado por el dueño, a la espera de un admin. */
+  pendingChange?: BookingChange;
 }
 
 // 1. Crear Reserva (AHORA RECIBE propertyId)
@@ -165,6 +197,7 @@ export const getBookings = async (propertyId: string): Promise<Booking[]> => {
         children: data.children || 0,
         selectedOptionalFees: data.selectedOptionalFees || [],
         feedback: mapFeedback(data.feedback),
+        pendingChange: mapChange(data.pendingChange),
       } as Booking;
     });
   } catch (error) {
@@ -215,6 +248,7 @@ export const getUserBookings = async (userId: string): Promise<Booking[]> => {
         children: data.children || 0,
         selectedOptionalFees: data.selectedOptionalFees || [],
         feedback: mapFeedback(data.feedback),
+        pendingChange: mapChange(data.pendingChange),
       } as Booking & { propertyName?: string };
     });
   } catch (error) {
@@ -261,6 +295,103 @@ export const submitStayFeedback = async (bookingId: string, mood: StayMood, comm
     return { success: true };
   } catch (error) {
     console.error("Error al cerrar la estadía:", error);
+    return { success: false, error };
+  }
+};
+
+/**
+ * El dueño pide un cambio sobre una reserva ya CONFIRMADA. No modifica la reserva: guarda la
+ * propuesta en `pendingChange` y avisa a los admins. Hasta que se apruebe, la reserva (y su
+ * cobro) siguen con los valores aprobados. Una nueva solicitud reemplaza a la anterior.
+ */
+export const requestBookingChange = async (
+  booking: { id: string; propertyId: string },
+  range: DateRange,
+  adults: number,
+  children: number,
+  totalCost: number,
+  selectedOptionalFees: string[],
+  user: { uid: string; name: string }
+) => {
+  try {
+    if (!range.from || !range.to) throw new Error("Fechas incompletas");
+
+    await updateDoc(doc(db, "bookings", booking.id), {
+      pendingChange: {
+        startDate: Timestamp.fromDate(range.from),
+        endDate: Timestamp.fromDate(range.to),
+        adults,
+        children,
+        selectedOptionalFees,
+        totalCost,
+        requestedAt: Timestamp.now(),
+      },
+    });
+
+    const property = await getPropertyById(booking.propertyId);
+    for (const adminId of property?.admins ?? []) {
+      if (adminId === user.uid) continue;
+      await notificationService.createNotification({
+        userId: adminId,
+        type: 'booking_change_requested',
+        data: { bookingId: booking.id, userName: user.name, propertyName: property?.name },
+      });
+    }
+    return { success: true };
+  } catch (error) {
+    console.error("Error al solicitar el cambio:", error);
+    return { success: false, error };
+  }
+};
+
+/** El dueño retira su propia solicitud: la reserva queda exactamente como estaba. */
+export const cancelBookingChange = async (bookingId: string) => {
+  try {
+    await updateDoc(doc(db, "bookings", bookingId), { pendingChange: deleteField() });
+    return { success: true };
+  } catch (error) {
+    console.error("Error al cancelar la solicitud:", error);
+    return { success: false, error };
+  }
+};
+
+/**
+ * Un admin aprueba o rechaza el cambio. Al aprobar, los valores propuestos reemplazan a los
+ * vigentes (dentro de una sola escritura) y el cobro del mes se recalcula en el próximo sync.
+ */
+export const resolveBookingChange = async (bookingId: string, approve: boolean) => {
+  try {
+    const ref = doc(db, "bookings", bookingId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error("Reserva no encontrada");
+
+    const data = snap.data();
+    const change = data.pendingChange;
+    if (!change) return { success: true }; // ya se resolvió (otro admin, o el dueño la retiró)
+
+    if (approve) {
+      await updateDoc(ref, {
+        startDate: change.startDate,
+        endDate: change.endDate,
+        adults: change.adults,
+        children: change.children,
+        selectedOptionalFees: change.selectedOptionalFees || [],
+        totalCost: change.totalCost,
+        pendingChange: deleteField(),
+        updatedAt: Timestamp.now(),
+      });
+    } else {
+      await updateDoc(ref, { pendingChange: deleteField() });
+    }
+
+    await notificationService.createNotification({
+      userId: data.userId,
+      type: approve ? 'booking_change_approved' : 'booking_change_rejected',
+      data: { bookingId },
+    });
+    return { success: true };
+  } catch (error) {
+    console.error("Error al resolver el cambio:", error);
     return { success: false, error };
   }
 };

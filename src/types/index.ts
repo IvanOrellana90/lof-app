@@ -39,7 +39,10 @@ export type NotificationType =
   | 'booking_cancelled'
   | 'new_expense'
   | 'added_to_property'
-  | 'payment_reported';
+  | 'payment_reported'
+  | 'booking_change_requested'
+  | 'booking_change_approved'
+  | 'booking_change_rejected';
 
 export interface Notification {
   id: string;

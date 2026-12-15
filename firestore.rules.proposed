@@ -117,9 +117,28 @@ service cloud.firestore {
             || (resource.data.userId == request.auth.uid
                 && request.resource.data.userId == resource.data.userId
                 && request.resource.data.propertyId == resource.data.propertyId
+                // Solo se edita en el lugar lo que aún no está aprobado. Una reserva CONFIRMADA
+                // ya no puede volver a 'pending' (la sacaba del cobro): pasa por `pendingChange`.
+                && resource.data.status in ['pending', 'rejected']
                 && request.resource.data.status == 'pending'
-                // `feedback` solo entra por la vía de cierre de estadía (abajo).
-                && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['feedback']))
+                // `feedback` y `pendingChange` solo entran por sus vías propias (abajo).
+                && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['feedback', 'pendingChange']))
+            // Solicitud de cambio: el dueño de una reserva CONFIRMADA solo puede proponer
+            // (o retirar) `pendingChange`. Los valores aprobados y el cobro no se tocan hasta
+            // que un admin lo apruebe.
+            || (resource.data.userId == request.auth.uid
+                && resource.data.status == 'confirmed'
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pendingChange'])
+                && (!('pendingChange' in request.resource.data)
+                    || (request.resource.data.pendingChange.keys().hasOnly(
+                          ['startDate', 'endDate', 'adults', 'children', 'selectedOptionalFees', 'totalCost', 'requestedAt'])
+                        && request.resource.data.pendingChange.startDate <= request.resource.data.pendingChange.endDate
+                        && request.resource.data.pendingChange.adults is int
+                        && request.resource.data.pendingChange.adults >= 1
+                        && request.resource.data.pendingChange.children is int
+                        && request.resource.data.pendingChange.children >= 0
+                        && request.resource.data.pendingChange.totalCost is number
+                        && request.resource.data.pendingChange.totalCost >= 0)))
             // Cierre de estadía: el dueño de una reserva CONFIRMADA y ya TERMINADA puede agregar
             // `feedback` una sola vez y no tocar nada más (ni estado, ni costo, ni fechas).
             || (resource.data.userId == request.auth.uid
