@@ -40,7 +40,7 @@ const Footer = () => {
   };
 
   return (
-    <footer className={`bg-white border-t border-slate-200 py-8 mt-auto ${hasBottomNav ? 'pb-28 md:pb-8' : ''}`}>
+    <footer className={`bg-white border-t border-slate-200 py-8 mt-auto ${hasBottomNav ? 'pb-28 lg:pb-8 lg:pl-64' : ''}`}>
       <div className="max-w-5xl mx-auto px-4">
         <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-slate-500 text-sm">
           <div className="flex items-center gap-1">

@@ -1,13 +1,9 @@
 import { useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import {
-  Home, Calendar, Wallet, LogOut, User as UserIcon, LayoutDashboard, Bell,
-  CheckCheck, MessageSquare, ShieldCheck, ChevronDown, Settings, Receipt,
-} from 'lucide-react';
+import { Home, LogOut, User as UserIcon, Bell, CheckCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useNotifications } from '../../context/NotificationContext';
-import { usePropertyContext } from '../../context/PropertyContext';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import Avatar from '../ui/Avatar';
 import NotificationItem from '../ui/NotificationItem';
@@ -21,26 +17,17 @@ const Navbar = () => {
   const { user, logout } = useAuth();
   const { strings } = useLanguage();
   const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
-  const propertyCtx = usePropertyContext();
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
-  const [isAdminOpen, setIsAdminOpen] = useState(false);
 
   const profileRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
-  const adminRef = useRef<HTMLDivElement>(null);
 
   useClickOutside(profileRef, () => setIsProfileOpen(false), isProfileOpen);
   useClickOutside(notifRef, () => setIsNotificationsOpen(false), isNotificationsOpen);
-  useClickOutside(adminRef, () => setIsAdminOpen(false), isAdminOpen);
 
   const isInsideProperty = !!propertyId;
-  const isAdmin = !!propertyCtx?.isAdmin;
-  const base = `/property/${propertyId}`;
-
-  const isCurrent = (path: string, exact = false) =>
-    exact ? pathname === path || pathname === `${path}/` : pathname.startsWith(path);
 
   const linkClass = (active: boolean) =>
     `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm transition-all ${active
@@ -48,27 +35,14 @@ const Navbar = () => {
       : 'text-slate-600 hover:text-lof-600 hover:bg-slate-50 font-medium'
     }`;
 
-  // "Gastos de la casa" no tiene pestaña propia: para un miembro cuelga de "Cuenta";
-  // para un admin vive en el menú de Administración.
-  const onExpenses = isCurrent(`${base}/expenses`);
-
-  const propertyLinks = [
-    { to: base, label: strings.nav.dashboard, icon: LayoutDashboard, active: isCurrent(base, true) },
-    { to: `${base}/bookings`, label: strings.nav.bookings, icon: Calendar, active: isCurrent(`${base}/bookings`) },
-    { to: `${base}/account`, label: strings.nav.account, icon: Wallet, active: isCurrent(`${base}/account`) || (!isAdmin && onExpenses) },
-    { to: `${base}/community`, label: strings.nav.community, icon: MessageSquare, active: isCurrent(`${base}/community`) },  ];
-
-  const adminActive =
-    isCurrent(`${base}/settings`) || (isAdmin && onExpenses);
-
   return (
     <>
       <nav className="bg-white border-b border-slate-200 sticky top-0 z-50">
-        <div className="max-w-5xl mx-auto px-4">
-          <div className="flex justify-between items-center h-16 gap-3">
+        <div className="max-w-6xl mx-auto px-4">
+          <div className={`flex justify-between items-center gap-3 h-16 ${isInsideProperty ? 'lg:h-14' : ''}`}>
 
             {/* Izquierda: logo + (selector de propiedad) */}
-            <div className="flex items-center gap-3 min-w-0">
+            <div className={`flex items-center gap-3 min-w-0 ${isInsideProperty ? 'lg:hidden' : ''}`}>
               {/* En móvil, dentro de una propiedad el espacio es para el selector */}
               <Link to="/" className={`flex-shrink-0 ${isInsideProperty ? 'hidden sm:block' : ''}`}>
                 <img src={logo} alt="Lof App" className="h-10 w-auto" />
@@ -76,63 +50,18 @@ const Navbar = () => {
               {isInsideProperty && <PropertySwitcher />}
             </div>
 
-            {/* Centro: navegación de escritorio */}
-            <div className="hidden md:flex items-center gap-1">
-              {!isInsideProperty && (
+            {/* Fuera de una propiedad hay un solo atajo; dentro, la navegación vive en
+                el menú lateral (escritorio) y la barra inferior (móvil/tablet). */}
+            {!isInsideProperty && (
+              <div className="hidden md:flex items-center gap-1">
                 <Link to="/" className={linkClass(pathname === '/')}>
                   <Home size={16} /> {strings.nav.properties}
                 </Link>
-              )}
-
-              {isInsideProperty && (
-                <>
-                  {propertyLinks.map(({ to, label, icon: Icon, active }) => (
-                    <Link key={to} to={to} title={label} aria-label={label} aria-current={active ? 'page' : undefined} className={linkClass(active)}>
-                      <Icon size={16} /> <span className="hidden lg:inline">{label}</span>
-                    </Link>
-                  ))}
-
-                  {isAdmin && (
-                    <div className="relative" ref={adminRef}>
-                      <button
-                        type="button"
-                        onClick={() => setIsAdminOpen(o => !o)}
-                        aria-haspopup="menu"
-                        aria-expanded={isAdminOpen}
-                        className={linkClass(adminActive || isAdminOpen)}
-                      >
-                        <ShieldCheck size={16} /> <span className="hidden lg:inline">{strings.nav.adminSection}</span>
-                        <ChevronDown size={14} className={`transition-transform ${isAdminOpen ? 'rotate-180' : ''}`} />
-                      </button>
-
-                      {isAdminOpen && (
-                        <div role="menu" className="absolute left-0 mt-2 w-56 bg-white rounded-xl shadow-xl border border-slate-100 py-1 animate-fade-in-down">
-                          <Link
-                            to={`${base}/expenses`}
-                            role="menuitem"
-                            onClick={() => setIsAdminOpen(false)}
-                            className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-lof-600"
-                          >
-                            <Receipt size={16} /> {strings.nav.houseExpenses}
-                          </Link>
-                          <Link
-                            to={`${base}/settings`}
-                            role="menuitem"
-                            onClick={() => setIsAdminOpen(false)}
-                            className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-lof-600"
-                          >
-                            <Settings size={16} /> {strings.nav.settings}
-                          </Link>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
+              </div>
+            )}
 
             {/* Derecha: notificaciones + perfil */}
-            <div className="flex items-center gap-1 sm:gap-3 flex-shrink-0">
+            <div className="flex items-center gap-1 sm:gap-3 flex-shrink-0 ml-auto">
 
               {/* Notificaciones */}
               <div className="relative" ref={notifRef}>
@@ -229,7 +158,7 @@ const Navbar = () => {
       </nav>
 
       {/* Navegación inferior (solo móvil, solo dentro de una propiedad) */}
-      {isInsideProperty && propertyId && <BottomNav propertyId={propertyId} />}
+      {isInsideProperty && <BottomNav />}
     </>
   );
 };

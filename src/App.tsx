@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { Toaster } from 'sonner';
 
 import Navbar from './components/layout/Navbar';
+import Sidebar from './components/layout/Sidebar';
 import Home from './pages/Home';
 import Bookings from './pages/Bookings';
 import Login from './pages/Login';
@@ -50,8 +51,11 @@ const PropertyShell = () => {
       <PropertyProvider>
         <SettingsProvider>
           <StatementsAutoSync />
-          <Navbar />
-          <main className="max-w-5xl mx-auto">
+          <Sidebar />
+          {/* Desde lg el menú lateral (w-64) ocupa la izquierda: el contenido se corre a su derecha. */}
+          <div className="lg:pl-64">
+            <Navbar />
+            <main className="max-w-6xl mx-auto">
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="bookings" element={<Bookings />} />
@@ -69,7 +73,8 @@ const PropertyShell = () => {
               {/* Si ponen una ruta loca DENTRO de la propiedad, van al Home de la propiedad */}
               <Route path="*" element={<Navigate to="" replace />} />
             </Routes>
-          </main>
+            </main>
+          </div>
         </SettingsProvider>
       </PropertyProvider>
     </PropertyGuard>

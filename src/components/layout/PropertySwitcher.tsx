@@ -11,7 +11,7 @@ import { useClickOutside } from '../../hooks/useClickOutside';
  * Muestra en qué propiedad estás y permite cambiar sin volver al listado.
  * Solo se renderiza dentro de una propiedad.
  */
-const PropertySwitcher = () => {
+const PropertySwitcher = ({ fullWidth = false }: { fullWidth?: boolean }) => {
   const ctx = usePropertyContext();
   const { user } = useAuth();
   const { strings } = useLanguage();
@@ -37,14 +37,14 @@ const PropertySwitcher = () => {
   const currentId = ctx.property?.id;
 
   return (
-    <div className="relative min-w-0" ref={containerRef}>
+    <div className={`relative min-w-0 ${fullWidth ? 'w-full' : ''}`} ref={containerRef}>
       <button
         type="button"
         onClick={() => setOpen(o => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={strings.nav.switchProperty}
-        className={`flex items-center gap-2 max-w-[11rem] sm:max-w-xs px-3 py-1.5 rounded-lg border text-sm font-semibold transition-colors ${open
+        className={`flex items-center gap-2 ${fullWidth ? 'w-full py-2.5' : 'max-w-[11rem] sm:max-w-xs py-1.5'} px-3 rounded-lg border text-sm font-semibold transition-colors ${open
           ? 'bg-lof-50 border-lof-100 text-lof-700'
           : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
           }`}
@@ -55,13 +55,13 @@ const PropertySwitcher = () => {
         ) : (
           <span className="truncate">{ctx.property?.name ?? '—'}</span>
         )}
-        <ChevronDown size={14} className={`flex-shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={14} className={`${fullWidth ? 'ml-auto' : ''} flex-shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
         <div
           role="menu"
-          className="absolute left-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-100 py-1 z-50 animate-fade-in-down"
+          className={`absolute left-0 mt-2 ${fullWidth ? 'w-full' : 'w-64'} bg-white rounded-xl shadow-xl border border-slate-100 py-1 z-50 animate-fade-in-down`}
         >
           <p className="px-4 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
             {strings.nav.switchProperty}

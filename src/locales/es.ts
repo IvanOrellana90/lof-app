@@ -59,7 +59,7 @@ export const strings = {
     },
   },
   nav: {
-    dashboard: "Panel",
+    dashboard: "Inicio",
     home: "Inicio",
     bookings: "Reservas",
     expenses: "Gastos y Pagos",

@@ -1,38 +1,20 @@
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import {
-  LayoutDashboard, Calendar, Wallet, MessageSquare, MoreHorizontal,
-  Settings, Home, User as UserIcon, LogOut, Receipt,
-} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { MoreHorizontal, Settings, Home, User as UserIcon, LogOut, Receipt } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { usePropertyContext } from '../../context/PropertyContext';
+import { useNavItems } from './useNavItems';
 
 /**
  * Navegación inferior para móvil (dentro de una propiedad).
  * 4 destinos frecuentes + "Más" para lo secundario y administración.
  */
-const BottomNav = ({ propertyId }: { propertyId: string }) => {
-  const { pathname } = useLocation();
+const BottomNav = () => {
   const { logout } = useAuth();
   const { strings } = useLanguage();
-  const ctx = usePropertyContext();
   const [moreOpen, setMoreOpen] = useState(false);
 
-  const base = `/property/${propertyId}`;
-  const isAdmin = !!ctx?.isAdmin;
-
-  const isCurrent = (to: string, exact?: boolean) =>
-    exact ? pathname === to || pathname === `${to}/` : pathname.startsWith(to);
-
-  // "Gastos de la casa" cuelga de "Cuenta" (y vive en "Más" para todos).
-  const tabs = [
-    { to: base, label: strings.nav.dashboard, icon: LayoutDashboard, active: isCurrent(base, true) },
-    { to: `${base}/bookings`, label: strings.nav.bookings, icon: Calendar, active: isCurrent(`${base}/bookings`) },
-    { to: `${base}/account`, label: strings.nav.account, icon: Wallet, active: isCurrent(`${base}/account`) },
-    { to: `${base}/community`, label: strings.nav.community, icon: MessageSquare, active: isCurrent(`${base}/community`) },
-  ];
-
+  const { base, isAdmin, tabs, isCurrent } = useNavItems();
   const moreActive =
     isCurrent(`${base}/expenses`) || isCurrent(`${base}/settings`);
 
@@ -49,7 +31,7 @@ const BottomNav = ({ propertyId }: { propertyId: string }) => {
           así el botón "Más" sigue siendo clickeable y alterna sin rebotes. */}
       {moreOpen && (
         <div
-          className="md:hidden fixed inset-0 bg-black/30 z-[55]"
+          className="lg:hidden fixed inset-0 bg-black/30 z-[55]"
           onClick={() => setMoreOpen(false)}
           aria-hidden
         />
@@ -58,7 +40,7 @@ const BottomNav = ({ propertyId }: { propertyId: string }) => {
       {moreOpen && (
         <div
           role="menu"
-          className="md:hidden fixed left-0 right-0 bottom-16 z-[60] mx-3 mb-2 bg-white rounded-2xl shadow-2xl border border-slate-100 p-2 animate-slide-up"
+          className="lg:hidden fixed left-0 right-0 bottom-16 z-[60] mx-3 mb-2 bg-white rounded-2xl shadow-2xl border border-slate-100 p-2 animate-slide-up"
           style={{ marginBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}
         >
           <Link to={`${base}/expenses`} role="menuitem" onClick={() => setMoreOpen(false)} className={sheetLink}>
@@ -96,7 +78,7 @@ const BottomNav = ({ propertyId }: { propertyId: string }) => {
 
       <nav
         aria-label={strings.nav.mainNavLabel}
-        className="md:hidden fixed bottom-0 inset-x-0 z-[60] bg-white border-t border-slate-200"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-[60] bg-white border-t border-slate-200"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         <div className="flex h-16">
