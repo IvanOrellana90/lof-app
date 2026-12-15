@@ -32,6 +32,15 @@ export const formatPeriod = (period: string, language: AppLanguage): string => {
   return new Date(year, month - 1, 1).toLocaleDateString(localeFor(language), { month: 'long', year: 'numeric' });
 };
 
+/**
+ * "YYYY-MM" → "Noviembre de 2026" / "November 2026": como formatPeriod, pero con SOLO la primera
+ * letra en mayúscula (la clase CSS `capitalize` la ponía en cada palabra: "Noviembre De 2026").
+ */
+export const formatPeriodTitle = (period: string, language: AppLanguage): string => {
+  const text = formatPeriod(period, language);
+  return text.charAt(0).toLocaleUpperCase(localeFor(language)) + text.slice(1);
+};
+
 /** "YYYY-MM" → solo el mes: "noviembre" / "November". */
 export const formatMonthName = (period: string, language: AppLanguage): string => {
   const [year, month] = period.split('-').map(Number);

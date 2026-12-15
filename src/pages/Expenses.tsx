@@ -415,7 +415,7 @@ const Expenses = () => {
       )}
 
       <div className="mb-4">
-        <MonthSwitcher period={period} onChange={setPeriod} caption={e.labels.periodSelected} trailing={exportButton} />
+        <MonthSwitcher period={period} onChange={setPeriod} trailing={exportButton} />
       </div>
 
       {isAdmin && (

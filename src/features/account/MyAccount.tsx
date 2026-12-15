@@ -5,7 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { getMemberStatements } from '../../services/paymentsService';
-import { currentPeriod, formatCLP, formatIsoDate, formatPeriod } from '../../lib/format';
+import { currentPeriod, formatCLP, formatIsoDate, formatPeriod, formatPeriodTitle } from '../../lib/format';
 import type { PaymentRecord } from '../../types';
 import { statementState } from './statement';
 import StatementBadge from './StatementBadge';
@@ -165,8 +165,8 @@ const MyAccount = () => {
                 {previous.map(s => (
                   <li key={s.id} className="flex items-center justify-between gap-3 py-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-800 capitalize">
-                        {s.period ? formatPeriod(s.period, language) : s.title}
+                      <p className="text-sm font-semibold text-slate-800">
+                        {s.period ? formatPeriodTitle(s.period, language) : s.title}
                       </p>
                       <p className="text-xs text-slate-500 tabular-nums">{formatCLP(s.amount)}</p>
                     </div>

@@ -125,6 +125,14 @@ export const strings = {
     myDue: (amount: string, date: string) => `Tu cuota de este mes: ${amount} · vence el ${date}`,
     myDueNoDate: (amount: string) => `Tu cuota de este mes: ${amount}`,
     myOverdue: (amount: string) => `Tienes cuotas vencidas por ${amount}`,
+    dueLabel: "Tu cuota de este mes",
+    overdueLabel: (n: number) => (n === 1 ? "Cuota vencida" : `${n} cuotas vencidas`),
+    dueToday: "Vence hoy",
+    dueTomorrow: "Vence mañana",
+    dueInDays: (n: number) => `Vence en ${n} días`,
+    dueOnDate: (date: string) => `Vence el ${date}`,
+    overdueDays: (n: number) => (n === 1 ? "Venció ayer" : `Venció hace ${n} días`),
+    overdueNoDate: "Vencida",
     paymentsToConfirm: (n: number) =>
       n === 1 ? "1 pago por confirmar" : `${n} pagos por confirmar`
   },
@@ -533,7 +541,6 @@ export const strings = {
       manual: "Manual",
       unassigned: "Sin Asignar",
       toPay: "A Pagar",
-      periodSelected: "Periodo seleccionado",
       monthlyPayments: "Pagos de",
       totalFor: "TOTAL",
       recurring: "Mensuales recurrentes",

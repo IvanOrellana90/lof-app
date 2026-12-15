@@ -33,7 +33,7 @@ const MemberBills = ({ bills, monthLabel, total, onEdit, onOpenBooking }: Member
   return (
     <section className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 xl:sticky xl:top-20">
       <div className="flex items-center justify-between gap-3 mb-6">
-        <h2 className="font-bold text-xl text-slate-800 flex items-center gap-2 capitalize">
+        <h2 className="font-bold text-xl text-slate-800 flex items-center gap-2">
           <Users size={22} className="text-lof-600" />
           {e.labels.monthlyPayments} {monthLabel}
         </h2>

@@ -1,20 +1,18 @@
 import type { ReactNode } from 'react';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
-import { currentPeriod, formatPeriod, shiftPeriod } from '../../lib/format';
+import { currentPeriod, formatPeriodTitle, shiftPeriod } from '../../lib/format';
 
 interface MonthSwitcherProps {
   /** "YYYY-MM" */
   period: string;
   onChange: (period: string) => void;
-  /** Texto pequeño sobre el mes (opcional). */
-  caption?: string;
   /** Acciones a la derecha (exportar, actualizar…). */
   trailing?: ReactNode;
 }
 
 /** Navegador de mes compartido por Gastos y Cobranza (antes cada uno tenía su propia copia). */
-const MonthSwitcher = ({ period, onChange, caption, trailing }: MonthSwitcherProps) => {
+const MonthSwitcher = ({ period, onChange, trailing }: MonthSwitcherProps) => {
   const { strings, language } = useLanguage();
   const isCurrent = period === currentPeriod();
 
@@ -22,10 +20,7 @@ const MonthSwitcher = ({ period, onChange, caption, trailing }: MonthSwitcherPro
     <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
         <Calendar className="text-lof-600 flex-shrink-0" size={24} aria-hidden />
-        <div className="min-w-0">
-          {caption && <p className="text-sm text-slate-600 font-medium">{caption}</p>}
-          <p className="text-lg font-bold text-slate-900 capitalize truncate">{formatPeriod(period, language)}</p>
-        </div>
+        <p className="text-lg font-bold text-slate-900 truncate">{formatPeriodTitle(period, language)}</p>
       </div>
 
       <div className="flex items-center gap-1 sm:gap-2">

@@ -125,6 +125,14 @@ export const strings = {
     myDue: (amount: string, date: string) => `Your share this month: ${amount} · due ${date}`,
     myDueNoDate: (amount: string) => `Your share this month: ${amount}`,
     myOverdue: (amount: string) => `You have overdue shares totaling ${amount}`,
+    dueLabel: "Your share this month",
+    overdueLabel: (n: number) => (n === 1 ? "Overdue share" : `${n} overdue shares`),
+    dueToday: "Due today",
+    dueTomorrow: "Due tomorrow",
+    dueInDays: (n: number) => `Due in ${n} days`,
+    dueOnDate: (date: string) => `Due ${date}`,
+    overdueDays: (n: number) => (n === 1 ? "Was due yesterday" : `Was due ${n} days ago`),
+    overdueNoDate: "Overdue",
     paymentsToConfirm: (n: number) =>
       n === 1 ? "1 payment to confirm" : `${n} payments to confirm`
   },
@@ -533,7 +541,6 @@ export const strings = {
       manual: "Manual",
       unassigned: "Unassigned",
       toPay: "To Pay",
-      periodSelected: "Selected Period",
       monthlyPayments: "Payments for",
       totalFor: "TOTAL",
       recurring: "Monthly recurring",
