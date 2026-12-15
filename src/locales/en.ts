@@ -72,7 +72,6 @@ export const strings = {
     account: "Account",
     houseExpenses: "House expenses",
     properties: "My dashboard",
-    contacts: "Contacts",
     switchProperty: "Switch property",
     allProperties: "All my properties",
     more: "More",
@@ -471,7 +470,9 @@ export const strings = {
   },
   community: {
     title: "Lof Community",
-    subtitle: "Space to share topics, doubts, and comments about our home.",
+    subtitle: "Let's talk about the house and keep who to call close at hand.",
+    tabTopics: "Topics",
+    tabContacts: "Contacts",
     newTopic: "New Topic",
     topicTitlePlaceholder: "Topic title (e.g., Quincho rules)",
     topicContentPlaceholder: "What do you want to share with the community?",

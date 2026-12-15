@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   Home, Calendar, Wallet, LogOut, User as UserIcon, LayoutDashboard, Bell,
-  CheckCheck, MessageSquare, BookUser, ShieldCheck, ChevronDown, Settings, Receipt,
+  CheckCheck, MessageSquare, ShieldCheck, ChevronDown, Settings, Receipt,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -56,9 +56,7 @@ const Navbar = () => {
     { to: base, label: strings.nav.dashboard, icon: LayoutDashboard, active: isCurrent(base, true) },
     { to: `${base}/bookings`, label: strings.nav.bookings, icon: Calendar, active: isCurrent(`${base}/bookings`) },
     { to: `${base}/account`, label: strings.nav.account, icon: Wallet, active: isCurrent(`${base}/account`) || (!isAdmin && onExpenses) },
-    { to: `${base}/community`, label: strings.nav.community, icon: MessageSquare, active: isCurrent(`${base}/community`) },
-    { to: `${base}/contacts`, label: strings.nav.contacts, icon: BookUser, active: isCurrent(`${base}/contacts`) },
-  ];
+    { to: `${base}/community`, label: strings.nav.community, icon: MessageSquare, active: isCurrent(`${base}/community`) },  ];
 
   const adminActive =
     isCurrent(`${base}/settings`) || (isAdmin && onExpenses);

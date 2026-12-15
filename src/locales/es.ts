@@ -72,7 +72,6 @@ export const strings = {
     account: "Cuenta",
     houseExpenses: "Gastos de la casa",
     properties: "Mi panel",
-    contacts: "Contactos",
     switchProperty: "Cambiar de propiedad",
     allProperties: "Todas mis propiedades",
     more: "Más",
@@ -471,7 +470,9 @@ export const strings = {
   },
   community: {
     title: "Comunidad del Lof",
-    subtitle: "Espacio para compartir temas, dudas y comentarios sobre nuestra casa.",
+    subtitle: "Conversemos sobre la casa y tengamos a mano a quién llamar.",
+    tabTopics: "Temas",
+    tabContacts: "Contactos",
     newTopic: "Nuevo Tema",
     topicTitlePlaceholder: "Título del tema (ej: Reglas del quincho)",
     topicContentPlaceholder: "¿Qué quieres compartir con la comunidad?",

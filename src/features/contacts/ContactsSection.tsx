@@ -3,10 +3,10 @@ import { useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Plus, Phone, MessageCircle, Pencil, Trash2, BookUser } from 'lucide-react';
 
-import { useLanguage } from '../context/LanguageContext';
-import { usePropertyContext } from '../context/PropertyContext';
-import { useAsyncData } from '../hooks/useAsyncData';
-import { useConfirmation } from '../hooks/useConfirmation';
+import { useLanguage } from '../../context/LanguageContext';
+import { usePropertyContext } from '../../context/PropertyContext';
+import { useAsyncData } from '../../hooks/useAsyncData';
+import { useConfirmation } from '../../hooks/useConfirmation';
 import {
   getContacts,
   createContact,
@@ -14,15 +14,15 @@ import {
   deleteContact,
   type ContactInput,
   type PropertyContact,
-} from '../services/contactsService';
-import ContactFormSheet from '../features/contacts/ContactFormSheet';
-import { CATEGORY_ICONS, CATEGORY_ORDER, telHref, whatsappHref } from '../features/contacts/contactUtils';
+} from '../../services/contactsService';
+import ContactFormSheet from './ContactFormSheet';
+import { CATEGORY_ICONS, CATEGORY_ORDER, telHref, whatsappHref } from './contactUtils';
 
 /**
- * Contactos útiles de la propiedad (lavandería, gasfíter, médico…).
+ * Contactos útiles de la propiedad (lavandería, gasfíter, médico…), pestaña de Comunidad.
  * Todos los miembros los ven y los llaman con un toque; solo los admins los editan.
  */
-const Contacts = () => {
+const ContactsSection = () => {
   const { propertyId } = useParams<{ propertyId: string }>();
   const { strings } = useLanguage();
   const c = strings.contacts;
@@ -82,17 +82,14 @@ const Contacts = () => {
     'p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors';
 
   return (
-    <div className="px-4 py-6 md:py-8 pb-24">
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
-        <div>
-          <h1 className="text-2xl md:text-3xl text-slate-900">{c.title}</h1>
-          <p className="text-slate-600 mt-1">{c.subtitle}</p>
-        </div>
+    <div>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+        <p className="text-slate-600">{c.subtitle}</p>
         {isAdmin && (
           <button
             type="button"
             onClick={() => setEditing(null)}
-            className="flex items-center justify-center gap-2 px-5 py-2.5 bg-lof-600 text-white rounded-xl hover:bg-lof-700 font-bold text-sm transition-colors self-start"
+            className="flex items-center justify-center gap-2 px-5 py-2.5 bg-lof-600 text-white rounded-xl hover:bg-lof-700 font-bold text-sm transition-colors flex-shrink-0"
           >
             <Plus size={16} /> {c.add}
           </button>
@@ -178,4 +175,4 @@ const Contacts = () => {
   );
 };
 
-export default Contacts;
+export default ContactsSection;
