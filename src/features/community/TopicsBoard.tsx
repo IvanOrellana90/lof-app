@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { MessageSquare, Plus, Search, MessageCircle, Clock, ChevronRight, Send, ArrowLeft, Loader2, Trash2, Pin } from 'lucide-react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { MessageSquare, Plus, Search, MessageCircle, Clock, ChevronRight, Send, ArrowLeft, Loader2, Trash2, Pin, Share2 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import Avatar from '../../components/ui/Avatar';
@@ -20,6 +20,7 @@ import { toast } from 'sonner';
 /** Tablero de temas de la comunidad (lista, detalle y comentarios). El encabezado lo pone pages/Community. */
 const TopicsBoard = () => {
     const { propertyId } = useParams();
+    const [searchParams] = useSearchParams();
     const { strings } = useLanguage();
     const { user } = useAuth();
 
@@ -70,6 +71,27 @@ const TopicsBoard = () => {
     const handleSelectTopic = (topic: CommunityTopic) => {
         setSelectedTopic(topic);
         loadComments(topic.id);
+    };
+
+    // ─── Deep link: ?topic=<id> abre el tema directamente ───
+    useEffect(() => {
+        const topicId = searchParams.get('topic');
+        if (!topicId || topics.length === 0) return;
+        const topic = topics.find(t => t.id === topicId);
+        if (topic && selectedTopic?.id !== topic.id) handleSelectTopic(topic);
+    }, [topics, searchParams]);
+
+    // ─── Share Topic ─────────────────────────────
+    const handleShare = (e: React.MouseEvent, topic: CommunityTopic) => {
+        e.stopPropagation();
+        const shareUrl = `${window.location.origin}/property/${propertyId}/community?topic=${topic.id}`;
+        const message = c.shareMessage(topic.title);
+
+        if (navigator.share) {
+            navigator.share({ title: topic.title, text: message, url: shareUrl }).catch(console.error);
+        } else {
+            window.open(`https://wa.me/?text=${encodeURIComponent(`${message} ${shareUrl}`)}`, '_blank');
+        }
     };
 
     // ─── Create Topic ────────────────────────────
@@ -188,6 +210,13 @@ const TopicsBoard = () => {
                                         <Pin size={18} />
                                     </button>
                                 )}
+                                <button
+                                    onClick={(e) => handleShare(e, selectedTopic)}
+                                    className="p-2 text-lof-600 hover:bg-lof-50 rounded-xl transition-colors"
+                                    title={c.btnShare}
+                                >
+                                    <Share2 size={18} />
+                                </button>
                                 {(user?.uid === selectedTopic.userId || isAdmin) && (
                                     <button
                                         onClick={() => handleDeleteTopic(selectedTopic.id)}
@@ -358,6 +387,13 @@ const TopicsBoard = () => {
                                                 <Pin size={14} />
                                             </button>
                                         )}
+                                        <button
+                                            onClick={(e) => handleShare(e, topic)}
+                                            className="p-1.5 rounded-lg transition-colors opacity-0 group-hover:opacity-100 text-lof-600 hover:bg-lof-50"
+                                            title={c.btnShare}
+                                        >
+                                            <Share2 size={14} />
+                                        </button>
                                     </div>
                                 </div>
                                 <h3 className="text-lg font-bold text-slate-900 group-hover:text-lof-700 transition-colors mb-2">{topic.title}</h3>
