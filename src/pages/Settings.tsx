@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useSettings } from '../context/SettingsContext';
 import { saveSettings, type AppSettings } from '../services/settingsService';
 import { usePropertyContext } from '../context/PropertyContext';
@@ -9,13 +9,15 @@ import { useAuth } from '../context/AuthContext';
 import { toast } from 'sonner';
 import { Save, DollarSign, Baby, CreditCard, Users, Plus, Trash2, Mail, Receipt, AlertCircle, UserCog, Check } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import SegmentedTabs from '../components/ui/SegmentedTabs';
 
 const Settings = () => {
   const { user: currentUser } = useAuth();
   const { propertyId } = useParams();
   const { settings, refreshSettings } = useSettings();
   const propertyCtx = usePropertyContext();
-  const { strings, language, setLanguage } = useLanguage();
+  const { strings } = useLanguage();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [formData, setFormData] = useState<AppSettings>(settings);
   const [allowedEmails, setAllowedEmails] = useState<string[]>([]);
@@ -61,6 +63,12 @@ const Settings = () => {
   }, [formData, settings]);
 
 
+
+  // Pestaña en la URL (?tab=rentals) para poder enlazarla. Los cambios sin guardar se conservan al cambiar de pestaña.
+  type Tab = 'members' | 'rentals' | 'payment';
+  const urlTab = searchParams.get('tab');
+  const tab: Tab = urlTab === 'rentals' || urlTab === 'payment' ? urlTab : 'members';
+  const selectTab = (next: Tab) => setSearchParams(next === 'members' ? {} : { tab: next }, { replace: true });
 
   // Manejadores de cambios
   const handleNumberChange = <
@@ -233,70 +241,33 @@ const Settings = () => {
   };
 
   return (
-    <>
-      {/* Modal de confirmación al salir */}
+    <div className="px-4 py-6 md:py-8 pb-40">
+      <div className="max-w-3xl space-y-6">
 
+        <div>
+          <h1 className="text-2xl md:text-3xl text-slate-900">{strings.nav.settings}</h1>
+          <p className="text-slate-600 mt-1">{strings.settings.subtitle}</p>
+        </div>
 
-      <div className="px-4 py-8 pb-24">
-        <div className="max-w-2xl mx-auto space-y-6">
+        <SegmentedTabs
+          value={tab}
+          onChange={selectTab}
+          tabs={[
+            { id: 'members', label: strings.settings.tabMembers },
+            { id: 'rentals', label: strings.settings.tabRentals },
+            { id: 'payment', label: strings.settings.tabPayment },
+          ]}
+        />
 
-          {/* HEADER con botón guardar arriba */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            <div className="flex-1">
-              <h1 className="text-3xl font-bold text-slate-900">{strings.nav.settings}</h1>
-              <p className="text-slate-600">{strings.settings.subtitle}</p>
-            </div>
-
-            <div className="flex items-center gap-3">
-              {/* LANGUAGE SWITCHER */}
-              <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-1 flex items-center">
-                <button
-                  onClick={() => setLanguage('es')}
-                  className={`px-3 py-2 rounded-lg transition-all text-sm ${language === 'es' ? 'bg-lof-100 text-lof-700 font-bold' : 'text-slate-400 hover:text-slate-600'}`}
-                >
-                  🇪🇸 ES
-                </button>
-                <div className="w-px h-6 bg-slate-200 mx-1"></div>
-                <button
-                  onClick={() => setLanguage('en')}
-                  className={`px-3 py-2 rounded-lg transition-all text-sm ${language === 'en' ? 'bg-lof-100 text-lof-700 font-bold' : 'text-slate-400 hover:text-slate-600'}`}
-                >
-                  🇺🇸 EN
-                </button>
-              </div>
-
-              {/* BOTÓN GUARDAR (solo visible si hay cambios) */}
-              {hasUnsavedChanges && (
-                <button
-                  onClick={handleSaveSettings}
-                  disabled={isSaving}
-                  className="flex items-center gap-2 bg-lof-600 hover:bg-lof-700 text-white font-bold px-6 py-3 rounded-xl transition-all shadow-lg shadow-lof-500/20 disabled:opacity-50"
-                >
-                  <Save size={18} />
-                  {isSaving ? 'Guardando...' : 'Guardar cambios'}
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Indicador de cambios pendientes */}
-          {hasUnsavedChanges && (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-center gap-3">
-              <AlertCircle className="text-amber-600 flex-shrink-0" size={20} />
-              <div className="flex-1">
-                <p className="text-sm font-medium text-amber-900">Tienes cambios sin guardar</p>
-                <p className="text-xs text-amber-700">Los miembros se guardan automáticamente, pero recuerda guardar los demás cambios</p>
-              </div>
-            </div>
-          )}
-
+        {tab === 'members' && (
+          <div className="space-y-6">
           {/* CARD 1: MIEMBROS - Con badge de "Auto-guardado" */}
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
             <div className="flex items-center justify-between mb-6 pb-2 border-b border-slate-100">
               <h3 className="flex items-center gap-2 font-bold text-lg text-slate-800">
-                <Users className="text-purple-600" size={20} /> {strings.settings.membersTitle}
+                <Users className="text-lof-600" size={20} /> {strings.settings.membersTitle}
               </h3>
-              <span className="text-xs font-bold text-green-600 bg-green-50 px-3 py-1 rounded-full">
+              <span className="text-xs font-bold text-success-700 bg-success-50 px-3 py-1 rounded-full">
                 ✓ Auto-guardado
               </span>
             </div>
@@ -340,7 +311,7 @@ const Settings = () => {
                   return (
                     <div key={email} className="flex justify-between items-center p-3 bg-slate-50 rounded-lg border border-slate-100 group hover:border-slate-300 transition-colors">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center font-bold text-xs relative">
+                        <div className="w-8 h-8 rounded-full bg-lof-100 text-lof-700 flex items-center justify-center font-bold text-xs relative">
                           {email.charAt(0).toUpperCase()}
                           {isAdmin && (
                             <div className="absolute -top-1 -right-1 bg-lof-600 border-2 border-white rounded-full p-0.5" title="Admin">
@@ -369,7 +340,7 @@ const Settings = () => {
                         )}
                         <button
                           onClick={() => handleRemoveEmail(email)}
-                          className="text-slate-400 hover:text-red-500 p-2 transition-colors"
+                          className="text-slate-400 hover:text-danger-600 p-2 transition-colors"
                           title="Eliminar acceso"
                         >
                           <Trash2 size={16} />
@@ -381,11 +352,15 @@ const Settings = () => {
               </div>
             </div>
           </div>
+          </div>
+        )}
 
+        {tab === 'payment' && (
+          <div className="space-y-6">
           {/* CARD 2: DATOS BANCARIOS */}
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
             <h3 className="flex items-center gap-2 font-bold text-lg text-slate-800 mb-6 pb-2 border-b border-slate-100">
-              <CreditCard className="text-blue-600" size={20} /> {strings.settings.bankDetailsTitle}
+              <CreditCard className="text-lof-600" size={20} /> {strings.settings.bankDetailsTitle}
             </h3>
             <div className="space-y-4">
               <div>
@@ -418,7 +393,11 @@ const Settings = () => {
               </div>
             </div>
           </div>
+          </div>
+        )}
 
+        {tab === 'rentals' && (
+          <div className="space-y-6">
           {/* CARD 3: PRECIOS Y REGLAS */}
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-8">
             <div>
@@ -440,7 +419,7 @@ const Settings = () => {
             {/* COSTOS FIJOS */}
             <div>
               <h3 className="flex items-center gap-2 font-bold text-lg text-slate-800 mb-4 pb-2 border-b border-slate-100">
-                <Receipt className="text-blue-600" size={20} /> {strings.settings.fixedCostsTitle}
+                <Receipt className="text-lof-600" size={20} /> {strings.settings.fixedCostsTitle}
               </h3>
               <p className="text-sm text-slate-500 mb-4">
                 {strings.settings.fixedCostsDesc}
@@ -448,13 +427,13 @@ const Settings = () => {
 
               <div className="space-y-3 mb-4">
                 {(formData.fixedCosts || []).map((cost) => (
-                  <div key={cost.id} className="flex gap-3">
+                  <div key={cost.id} className="flex flex-wrap gap-3">
                     <input
                       type="text"
                       value={cost.name}
                       onChange={(e) => handleFixedCostChange(cost.id, 'name', e.target.value)}
                       placeholder="Nombre (ej: Limpieza)"
-                      className="flex-1 p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none"
+                      className="flex-1 min-w-[12rem] p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-lof-500 outline-none"
                     />
                     <input
                       type="number"
@@ -474,7 +453,7 @@ const Settings = () => {
                     </label>
                     <button
                       onClick={() => removeFixedCost(cost.id)}
-                      className="p-3 text-red-500 hover:bg-red-50 rounded-xl transition-colors"
+                      className="p-3 text-danger-600 hover:bg-danger-50 rounded-xl transition-colors"
                       title="Eliminar"
                     >
                       <Trash2 size={18} />
@@ -499,7 +478,7 @@ const Settings = () => {
 
             <div>
               <h3 className="flex items-center gap-2 font-bold text-lg text-slate-800 mb-4 pb-2 border-b border-slate-100">
-                <Baby className="text-orange-500" size={20} /> {strings.settings.rulesTitle}
+                <Baby className="text-lof-600" size={20} /> {strings.settings.rulesTitle}
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
@@ -510,22 +489,38 @@ const Settings = () => {
               </div>
             </div>
           </div>
+          </div>
+        )}
 
-          {/* Botón guardar flotante en móvil */}
-          {hasUnsavedChanges && (
+      </div>
+
+      {/* Una sola barra de guardado, fija, para todo lo que no se guarda solo.
+          Sobre la barra inferior en móvil; a la derecha del menú lateral en escritorio. */}
+      {hasUnsavedChanges && (
+        <div
+          className="fixed inset-x-0 bottom-16 lg:bottom-0 lg:left-64 z-50 bg-white border-t border-slate-200 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]"
+          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        >
+          <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <AlertCircle className="text-warning-600 flex-shrink-0" size={20} />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-900">{strings.settings.unsavedTitle}</p>
+                <p className="hidden sm:block text-xs text-slate-500">{strings.settings.unsavedHint}</p>
+              </div>
+            </div>
             <button
               onClick={handleSaveSettings}
               disabled={isSaving}
-              className="md:hidden fixed bottom-20 right-4 bg-lof-600 hover:bg-lof-700 text-white font-bold px-6 py-4 rounded-full shadow-2xl shadow-lof-500/40 flex items-center gap-2 z-50 disabled:opacity-50"
+              className="flex items-center gap-2 bg-lof-600 hover:bg-lof-700 text-white font-bold px-5 py-2.5 rounded-xl transition-colors disabled:opacity-50 flex-shrink-0"
             >
-              <Save size={20} />
-              {isSaving ? 'Guardando...' : 'Guardar'}
+              <Save size={18} />
+              {isSaving ? strings.settings.saving : strings.settings.saveChanges}
             </button>
-          )}
-
+          </div>
         </div>
-      </div>
-    </>
+      )}
+    </div>
   );
 };
 

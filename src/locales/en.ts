@@ -326,6 +326,13 @@ export const strings = {
   },
   settings: {
     subtitle: "Configure prices, rules, and members of the Lof.",
+    tabMembers: "Members",
+    tabRentals: "Rentals",
+    tabPayment: "Payment details",
+    unsavedTitle: "You have unsaved changes",
+    unsavedHint: "Members save on their own; everything else needs saving.",
+    saveChanges: "Save changes",
+    saving: "Saving...",
     membersTitle: "Members and Access",
     membersDesc: "Add the Google emails of people who can access this property.",
     noMembers: "No guest members yet.",
