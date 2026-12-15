@@ -313,6 +313,13 @@ export const strings = {
   auth: {
     loginTitle: "Enter Lof App",
     loginSubtitle: "Log in with your Google account to manage bookings and view expenses.",
+    errors: {
+      domain: (host: string) => `This site (${host}) is not authorized in Firebase. Add it under Authentication > Settings > Authorized domains.`,
+      popupBlocked: "Your browser blocked the Google window. Allow pop-ups for this site and try again.",
+      network: "Can't reach Google. Check your connection and try again.",
+      notEnabled: "Google sign-in is not enabled in Firebase (Authentication > Sign-in method).",
+      generic: "Could not sign in with Google. Please try again.",
+    },
     btnGoogle: "Continue with Google",
     loggingIn: "Logging in...",
     logout: "Log Out",

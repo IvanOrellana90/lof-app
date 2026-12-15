@@ -1,11 +1,14 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import {
-  signInWithPopup, // <--- VOLVEMOS A POPUP
+  signInWithPopup,
+  signInWithRedirect,
   signOut,
   onAuthStateChanged,
 } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { toast } from 'sonner';
 import { auth, db, googleProvider } from '../services/firebase';
+import { useLanguage } from './LanguageContext';
 
 interface UserProfile {
   uid: string;
@@ -29,17 +32,43 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const { strings } = useLanguage();
 
-  // --- LOGIN CON POPUP (MÁS ESTABLE EN LOCALHOST) ---
+  // --- LOGIN CON POPUP ---
+  // Antes un fallo solo iba a la consola y la persona no veía nada. Ahora se explica la causa.
   const login = async () => {
+    const t = strings.auth.errors;
     try {
       setLoading(true);
       // El Popup no recarga la página, espera aquí mismo el resultado
       await signInWithPopup(auth, googleProvider);
       // No necesitamos hacer nada más, onAuthStateChanged detectará el login
     } catch (error) {
-      console.error("Error al iniciar sesión con Popup", error);
+      const code = (error as { code?: string }).code ?? 'unknown';
+      console.error('Error al iniciar sesión con Popup', code, error);
+
+      // Muchos navegadores móviles bloquean el popup: reintentamos redirigiendo la página.
+      if (code === 'auth/popup-blocked') {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectError) {
+          console.error('Error al iniciar sesión con redirección', redirectError);
+        }
+      }
+
       setLoading(false); // Quitamos loading si falla o el usuario cierra la ventana
+
+      // Cerrar la ventana a propósito no es un error.
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
+
+      const message =
+        code === 'auth/unauthorized-domain' ? t.domain(window.location.hostname)
+          : code === 'auth/popup-blocked' ? t.popupBlocked
+            : code === 'auth/network-request-failed' ? t.network
+              : code === 'auth/operation-not-allowed' ? t.notEnabled
+                : t.generic;
+      toast.error(message, { description: code, duration: 10000 });
     }
   };
 

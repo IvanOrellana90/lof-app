@@ -313,6 +313,13 @@ export const strings = {
   auth: {
     loginTitle: "Ingresar al Lof App",
     loginSubtitle: "Inicia sesión con tu cuenta de Google para gestionar reservas y ver gastos.",
+    errors: {
+      domain: (host: string) => `Este sitio (${host}) no está autorizado en Firebase. Agrégalo en Authentication > Settings > Authorized domains.`,
+      popupBlocked: "Tu navegador bloqueó la ventana de Google. Permite las ventanas emergentes para este sitio e inténtalo de nuevo.",
+      network: "No hay conexión con Google. Revisa tu internet e inténtalo de nuevo.",
+      notEnabled: "El ingreso con Google no está activado en Firebase (Authentication > Sign-in method).",
+      generic: "No se pudo iniciar sesión con Google. Inténtalo de nuevo.",
+    },
     btnGoogle: "Continuar con Google",
     loggingIn: "Iniciando sesión...",
     logout: "Cerrar Sesión",

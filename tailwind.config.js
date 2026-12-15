@@ -42,6 +42,11 @@ export default {
         danger: colors.rose,     // vencido, error, acciones destructivas
       },
       keyframes: {
+        // El sol del Login: sale una sola vez al cargar.
+        sunrise: {
+          "0%": { opacity: "0", transform: "translateY(48px)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
+        },
         "fade-in-down": {
           "0%": { opacity: "0", transform: "translateY(-4px)" },
           "100%": { opacity: "1", transform: "translateY(0)" },
@@ -52,6 +57,7 @@ export default {
         },
       },
       animation: {
+        sunrise: "sunrise 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both",
         "fade-in-down": "fade-in-down 0.15s ease-out",
         "slide-up": "slide-up 0.2s ease-out",
       },
