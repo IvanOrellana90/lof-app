@@ -19,7 +19,7 @@ npm install
 npm run test:emulator
 ```
 
-Cubre **68 casos** (54 de Firestore y 14 de Storage): aislamiento entre propiedades, miembro vs admin,
+Cubre **79 casos** (65 de Firestore y 14 de Storage; incluye cierre de estadía y contactos): aislamiento entre propiedades, miembro vs admin,
 "solo lo suyo" en cuotas, el flujo de "Ya pagué" (qué campos puede tocar el miembro), consultas reales de
 la app (`getUserProperties`, "mis cuotas", calendario), intentos de escalada (hacerse admin, auto-confirmar
 reserva, marcarse pagado) y la inmutabilidad de los comprobantes (no se borran ni se reemplazan).
@@ -27,7 +27,7 @@ reserva, marcarse pagado) y la inmutabilidad de los comprobantes (no se borran n
 Los tests de Storage levantan también el emulador de Firestore, porque las reglas usan `firestore.get()`
 para saber si quien sube es miembro o admin de la propiedad.
 
-> **Estado:** 68/68 pasando contra los emuladores (Firestore + Storage) con JDK 21.
+> **Estado:** 79/79 pasando contra los emuladores (Firestore + Storage) con JDK 21.
 > Detectaron un agujero real en la primera versión de las reglas de Storage (un miembro podía
 > sobrescribir su propio comprobante); ya está corregido con `resource == null` en el `create`.
 > Esto prueba las reglas en el emulador, **no** reemplaza el humo manual del paso 6.

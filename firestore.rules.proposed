@@ -117,7 +117,9 @@ service cloud.firestore {
             || (resource.data.userId == request.auth.uid
                 && request.resource.data.userId == resource.data.userId
                 && request.resource.data.propertyId == resource.data.propertyId
-                && request.resource.data.status == 'pending')
+                && request.resource.data.status == 'pending'
+                // `feedback` solo entra por la vía de cierre de estadía (abajo).
+                && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['feedback']))
             // Cierre de estadía: el dueño de una reserva CONFIRMADA y ya TERMINADA puede agregar
             // `feedback` una sola vez y no tocar nada más (ni estado, ni costo, ni fechas).
             || (resource.data.userId == request.auth.uid
