@@ -134,7 +134,7 @@ const Bookings = () => {
   };
 
   const modifiersStyles = {
-    confirmed: { backgroundColor: '#e0f2fe', color: '#0369a1', fontWeight: '700' },
+    confirmed: { backgroundColor: '#dce8ef', color: '#254e66', fontWeight: '700' },
     pending: { backgroundColor: '#fef3c7', color: '#92400e', fontWeight: '700' }
   };
 
@@ -367,7 +367,7 @@ const Bookings = () => {
 
           {/* 1. Componente Calendario */}
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex justify-center h-fit">
-            <style>{`.rdp-root { --rdp-accent-color: #0ea5e9; }`}</style>
+            <style>{`.rdp-root { --rdp-accent-color: #2c5f7c; }`}</style>
             <DayPicker
               mode="range"
               selected={range}
@@ -391,7 +391,7 @@ const Bookings = () => {
                 {isPropertyAdmin && existingBookings.length > 0 && (
                   <button
                     onClick={handleExport}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-green-50 text-green-700 hover:bg-green-100 rounded-lg text-xs font-bold transition-colors border border-green-200"
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-success-50 text-success-700 hover:bg-success-100 rounded-lg text-xs font-bold transition-colors border border-success-200"
                     title={strings.bookings.btnExport}
                   >
                     <Download size={14} />
@@ -418,18 +418,18 @@ const Bookings = () => {
                 const isRejected = booking.status === 'rejected';
 
                 let cardStyles = 'bg-slate-50 border-slate-100';
-                let badgeStyles = 'bg-green-100 text-green-700';
+                let badgeStyles = 'bg-success-100 text-success-700';
                 let statusText = strings.bookings.statusConfirmed;
                 let avatarStyles = 'bg-lof-100 text-lof-700';
 
                 if (isPending) {
-                  cardStyles = 'bg-yellow-50 border-yellow-200';
-                  badgeStyles = 'bg-yellow-200 text-yellow-800';
+                  cardStyles = 'bg-warning-50 border-warning-200';
+                  badgeStyles = 'bg-warning-200 text-warning-800';
                   statusText = strings.bookings.statusPending;
-                  avatarStyles = 'bg-yellow-200 text-yellow-800';
+                  avatarStyles = 'bg-warning-200 text-warning-800';
                 } else if (isRejected) {
-                  cardStyles = 'bg-red-50/50 border-red-100 opacity-75 grayscale-[0.5]';
-                  badgeStyles = 'bg-red-100 text-red-600 line-through';
+                  cardStyles = 'bg-danger-50/50 border-danger-100 opacity-75 grayscale-[0.5]';
+                  badgeStyles = 'bg-danger-100 text-danger-600 line-through';
                   statusText = strings.bookings.statusRejected;
                   avatarStyles = 'bg-slate-200 text-slate-500';
                 }
@@ -461,13 +461,13 @@ const Bookings = () => {
 
                     <div className="flex items-center gap-2">
                       {isPending && isPropertyAdmin && (
-                        <div className="flex items-center gap-2 pl-2 border-t sm:border-t-0 sm:border-l border-yellow-200 pt-2 sm:pt-0 sm:ml-2">
+                        <div className="flex items-center gap-2 pl-2 border-t sm:border-t-0 sm:border-l border-warning-200 pt-2 sm:pt-0 sm:ml-2">
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
                               handleStatusChange(booking.id, 'confirmed');
                             }}
-                            className="p-2 bg-green-100 text-green-700 hover:bg-green-200 rounded-lg transition-colors"
+                            className="p-2 bg-success-100 text-success-700 hover:bg-success-200 rounded-lg transition-colors"
                             title={strings.bookings.btnApprove}
                           >
                             <Check size={18} />
@@ -477,7 +477,7 @@ const Bookings = () => {
                               e.stopPropagation();
                               handleStatusChange(booking.id, 'rejected');
                             }}
-                            className="p-2 bg-red-100 text-red-700 hover:bg-red-200 rounded-lg transition-colors"
+                            className="p-2 bg-danger-100 text-danger-700 hover:bg-danger-200 rounded-lg transition-colors"
                             title={strings.bookings.btnReject}
                           >
                             <Ban size={18} />
@@ -492,7 +492,7 @@ const Bookings = () => {
                               e.stopPropagation();
                               handleDeleteBooking(booking);
                             }}
-                            className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                            className="p-2 text-slate-400 hover:text-danger-500 hover:bg-danger-50 rounded-lg transition-colors"
                             title={strings.bookings.btnDelete}
                           >
                             <Trash2 size={18} />
@@ -501,7 +501,7 @@ const Bookings = () => {
                       )}
 
                       {isRejected && (
-                        <div className="hidden sm:block text-red-300 pr-2">
+                        <div className="hidden sm:block text-danger-300 pr-2">
                           <Ban size={20} />
                         </div>
                       )}
@@ -543,7 +543,7 @@ const Bookings = () => {
               {editingBooking ? 'Editar Reserva' : strings.bookings.summaryTitle}
             </div>
             {editingBooking && (
-              <span className="text-[10px] bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full uppercase font-bold tracking-widest animate-pulse">
+              <span className="text-[10px] bg-warning-100 text-warning-700 px-2 py-0.5 rounded-full uppercase font-bold tracking-widest animate-pulse">
                 Modo Edición
               </span>
             )}
@@ -596,14 +596,14 @@ const Bookings = () => {
               {/* Niños */}
               <div className="flex justify-between items-center">
                 <div className="flex items-center gap-3">
-                  <div className="bg-orange-100 p-2 rounded-full text-orange-600">
+                  <div className="bg-lof-100 p-2 rounded-full text-lof-700">
                     <Baby size={18} />
                   </div>
                   <div>
                     <p className="font-medium text-slate-900">
                       {strings.bookings.childrenLabel} ({'>'} {settings.limits.childMaxAge})
                     </p>
-                    <p className="text-xs text-green-600 font-medium">
+                    <p className="text-xs text-success-600 font-medium">
                       {PRICE_CHILD === 0 ? strings.bookings.freeLabel : `$${PRICE_CHILD} / día`}
                     </p>
                   </div>
@@ -718,7 +718,7 @@ const Bookings = () => {
               {range?.to && !isSubmitting && !editingBooking && (
                 <button
                   onClick={() => setRange(undefined)}
-                  className="w-full flex items-center justify-center gap-2 text-slate-400 hover:text-red-500 text-xs py-2 transition-colors"
+                  className="w-full flex items-center justify-center gap-2 text-slate-400 hover:text-danger-500 text-xs py-2 transition-colors"
                 >
                   <X size={14} /> {strings.bookings.cleanSelection}
                 </button>

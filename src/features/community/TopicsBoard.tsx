@@ -174,7 +174,7 @@ const TopicsBoard = () => {
                             </div>
                             <div className="flex items-center gap-2">
                                 {selectedTopic.pinned && (
-                                    <span className="flex items-center gap-1 px-3 py-1 bg-amber-100 text-amber-700 text-[10px] font-black uppercase tracking-widest rounded-full">
+                                    <span className="flex items-center gap-1 px-3 py-1 bg-warning-100 text-warning-700 text-[10px] font-black uppercase tracking-widest rounded-full">
                                         <Pin size={12} />
                                         {c.pinned}
                                     </span>
@@ -182,7 +182,7 @@ const TopicsBoard = () => {
                                 {isAdmin && (
                                     <button
                                         onClick={(e) => handleTogglePin(e, selectedTopic)}
-                                        className={`p-2 rounded-xl transition-colors ${selectedTopic.pinned ? 'text-amber-500 hover:text-amber-700 hover:bg-amber-50' : 'text-slate-400 hover:text-amber-600 hover:bg-amber-50'}`}
+                                        className={`p-2 rounded-xl transition-colors ${selectedTopic.pinned ? 'text-warning-500 hover:text-warning-700 hover:bg-warning-50' : 'text-slate-400 hover:text-warning-600 hover:bg-warning-50'}`}
                                         title={selectedTopic.pinned ? c.unpin : c.pin}
                                     >
                                         <Pin size={18} />
@@ -191,7 +191,7 @@ const TopicsBoard = () => {
                                 {(user?.uid === selectedTopic.userId || isAdmin) && (
                                     <button
                                         onClick={() => handleDeleteTopic(selectedTopic.id)}
-                                        className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors"
+                                        className="p-2 text-danger-400 hover:text-danger-600 hover:bg-danger-50 rounded-xl transition-colors"
                                         title="Eliminar tema"
                                     >
                                         <Trash2 size={18} />
@@ -328,10 +328,10 @@ const TopicsBoard = () => {
                             <div
                                 key={topic.id}
                                 onClick={() => handleSelectTopic(topic)}
-                                className={`group bg-white p-6 rounded-3xl border hover:shadow-md transition-all cursor-pointer relative overflow-hidden ${topic.pinned ? 'border-amber-200 bg-amber-50/30' : 'border-slate-200 hover:border-lof-300'
+                                className={`group bg-white p-6 rounded-3xl border hover:shadow-md transition-all cursor-pointer relative overflow-hidden ${topic.pinned ? 'border-warning-200 bg-warning-50/30' : 'border-slate-200 hover:border-lof-300'
                                     }`}
                             >
-                                <div className={`absolute top-0 left-0 w-1.5 h-full transition-colors ${topic.pinned ? 'bg-amber-400' : 'bg-slate-100 group-hover:bg-lof-600'
+                                <div className={`absolute top-0 left-0 w-1.5 h-full transition-colors ${topic.pinned ? 'bg-warning-400' : 'bg-slate-100 group-hover:bg-lof-600'
                                     }`} />
                                 <div className="flex justify-between items-start mb-4">
                                     <div className="flex items-center gap-3">
@@ -343,7 +343,7 @@ const TopicsBoard = () => {
                                     </div>
                                     <div className="flex items-center gap-2">
                                         {topic.pinned && (
-                                            <span className="flex items-center gap-1 px-2.5 py-1 bg-amber-100 text-amber-700 text-[10px] font-black uppercase tracking-widest rounded-full">
+                                            <span className="flex items-center gap-1 px-2.5 py-1 bg-warning-100 text-warning-700 text-[10px] font-black uppercase tracking-widest rounded-full">
                                                 <Pin size={10} />
                                                 {c.pinned}
                                             </span>
@@ -351,7 +351,7 @@ const TopicsBoard = () => {
                                         {isAdmin && (
                                             <button
                                                 onClick={(e) => handleTogglePin(e, topic)}
-                                                className={`p-1.5 rounded-lg transition-colors opacity-0 group-hover:opacity-100 ${topic.pinned ? 'text-amber-500 hover:bg-amber-100' : 'text-slate-400 hover:text-amber-600 hover:bg-amber-50'
+                                                className={`p-1.5 rounded-lg transition-colors opacity-0 group-hover:opacity-100 ${topic.pinned ? 'text-warning-500 hover:bg-warning-100' : 'text-slate-400 hover:text-warning-600 hover:bg-warning-50'
                                                     }`}
                                                 title={topic.pinned ? c.unpin : c.pin}
                                             >

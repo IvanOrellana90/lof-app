@@ -33,27 +33,27 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
       case 'danger':
         return {
           icon: <AlertCircle size={32} />,
-          iconContainer: 'bg-red-100 text-red-600',
-          confirmBtn: 'bg-red-600 hover:bg-red-700 shadow-red-500/30',
+          iconContainer: 'bg-danger-100 text-danger-600',
+          confirmBtn: 'bg-danger-600 hover:bg-danger-700 shadow-danger-500/30',
         };
       case 'question':
         return {
           icon: <HelpCircle size={32} />,
-          iconContainer: 'bg-blue-100 text-blue-600',
-          confirmBtn: 'bg-blue-600 hover:bg-blue-700 shadow-blue-500/30',
+          iconContainer: 'bg-lof-100 text-lof-600',
+          confirmBtn: 'bg-lof-600 hover:bg-lof-700 shadow-lof-500/30',
         };
       case 'info':
         return {
           icon: <AlertCircle size={32} />,
-          iconContainer: 'bg-indigo-100 text-indigo-600',
-          confirmBtn: 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-500/30',
+          iconContainer: 'bg-lof-100 text-lof-600',
+          confirmBtn: 'bg-lof-600 hover:bg-lof-700 shadow-lof-500/30',
         };
       case 'warning':
       default:
         return {
           icon: <AlertTriangle size={32} />,
-          iconContainer: 'bg-amber-100 text-amber-600',
-          confirmBtn: 'bg-amber-600 hover:bg-amber-700 shadow-amber-500/30',
+          iconContainer: 'bg-warning-100 text-warning-600',
+          confirmBtn: 'bg-warning-600 hover:bg-warning-700 shadow-warning-500/30',
         };
     }
   };

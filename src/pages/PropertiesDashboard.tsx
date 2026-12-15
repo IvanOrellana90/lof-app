@@ -197,7 +197,7 @@ const PropertiesDashboard = () => {
                 </div>
 
                 <div>
-                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 ${isAdmin ? 'bg-lof-100 text-lof-700' : 'bg-purple-100 text-purple-600'}`}>
+                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 ${isAdmin ? 'bg-lof-100 text-lof-700' : 'bg-slate-100 text-slate-600'}`}>
                     <Home size={24} />
                   </div>
                   <h3 className="text-xl font-bold text-slate-900 truncate">{prop.name}</h3>

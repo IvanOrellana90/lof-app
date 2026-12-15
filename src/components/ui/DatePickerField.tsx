@@ -17,7 +17,7 @@ interface DatePickerFieldProps {
 }
 
 // El acento por defecto de react-day-picker no es el de la marca.
-const ACCENT = { '--rdp-accent-color': '#0ea5e9' } as CSSProperties;
+const ACCENT = { '--rdp-accent-color': '#2c5f7c' } as CSSProperties;
 
 /**
  * Campo de fecha con calendario emergente. Reemplaza las tres copias del mismo bloque

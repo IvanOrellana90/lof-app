@@ -37,7 +37,7 @@ const PinnedTopics = () => {
             {/* Header */}
             <div className="flex justify-between items-center mb-4">
                 <h3 className="font-bold text-slate-800 flex items-center gap-2">
-                    <Pin size={20} className="text-amber-500" />
+                    <Pin size={20} className="text-warning-500" />
                     {strings.community.pinnedTopics}
                 </h3>
             </div>
@@ -48,10 +48,10 @@ const PinnedTopics = () => {
                     <Link
                         key={topic.id}
                         to="community"
-                        className="flex items-start gap-3 p-3 bg-amber-50 rounded-xl border border-amber-100 hover:border-amber-300 hover:bg-amber-100/60 transition-all group"
+                        className="flex items-start gap-3 p-3 bg-warning-50 rounded-xl border border-warning-100 hover:border-warning-300 hover:bg-warning-100/60 transition-all group"
                     >
-                        <div className="w-8 h-8 bg-amber-100 rounded-full flex items-center justify-center flex-shrink-0 group-hover:bg-amber-500 transition-colors">
-                            <MessageSquare size={14} className="text-amber-600 group-hover:text-white" />
+                        <div className="w-8 h-8 bg-warning-100 rounded-full flex items-center justify-center flex-shrink-0 group-hover:bg-warning-500 transition-colors">
+                            <MessageSquare size={14} className="text-warning-600 group-hover:text-white" />
                         </div>
                         <div className="flex-1 min-w-0">
                             <p className="text-sm font-medium text-slate-800 truncate">

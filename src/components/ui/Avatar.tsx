@@ -47,11 +47,11 @@ const Avatar: React.FC<AvatarProps> = ({ src, name, size = 'md', editable, onCli
     // Fallback to initials
     const initial = name.charAt(0).toUpperCase();
     const colors = [
-      'from-blue-500 to-indigo-600',
-      'from-emerald-500 to-teal-600',
-      'from-orange-500 to-red-600',
-      'from-purple-500 to-pink-600',
-      'from-cyan-500 to-blue-600'
+      'from-lof-500 to-lof-700',
+      'from-lof-700 to-lof-900',
+      'from-slate-500 to-slate-700',
+      'from-slate-600 to-slate-800',
+      'from-lof-600 to-slate-700'
     ];
     const colorIndex = name.length % colors.length;
     const gradientClass = colors[colorIndex];

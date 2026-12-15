@@ -66,7 +66,7 @@ const BankCard = () => {
             >
               <span className="font-mono text-lg tracking-widest">{bankDetails.accountNumber}</span>
               {copied ? (
-                <span className="text-green-400 text-xs font-bold px-2">{strings.bankCard.copiedMsg}</span>
+                <span className="text-success-400 text-xs font-bold px-2">{strings.bankCard.copiedMsg}</span>
               ) : (
                 <Copy size={16} className="text-slate-400 group-hover:text-white" />
               )}

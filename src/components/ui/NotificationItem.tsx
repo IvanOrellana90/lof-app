@@ -44,7 +44,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({ notification, onMar
 
   return (
     <div
-      className={`p-3 border-b border-slate-100 last:border-0 hover:bg-slate-50 transition-colors cursor-pointer ${!notification.isRead ? 'bg-blue-50/50' : ''}`}
+      className={`p-3 border-b border-slate-100 last:border-0 hover:bg-slate-50 transition-colors cursor-pointer ${!notification.isRead ? 'bg-lof-50/50' : ''}`}
       onClick={() => !notification.isRead && onMarkAsRead(notification.id)}
     >
       <div className="flex justify-between items-start gap-2">
@@ -52,7 +52,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({ notification, onMar
           {getMessage()}
         </p>
         {!notification.isRead && (
-          <span className="w-2 h-2 rounded-full bg-blue-500 mt-1.5 shrink-0" />
+          <span className="w-2 h-2 rounded-full bg-lof-500 mt-1.5 shrink-0" />
         )}
       </div>
       <p className="text-xs text-slate-400 mt-1 uppercase font-medium tracking-wider">

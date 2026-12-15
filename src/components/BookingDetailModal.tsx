@@ -49,9 +49,9 @@ const BookingDetailModal = ({ booking, onClose, onEdit }: BookingDetailModalProp
           </div>
           <button
             onClick={onClose}
-            className="p-2 hover:bg-blue-500/20 rounded-full transition-colors"
+            className="p-2 hover:bg-lof-500/20 rounded-full transition-colors"
           >
-            <X size={24} color='#0284c7' />
+            <X size={24} className="text-white" />
           </button>
         </div>
 
@@ -74,9 +74,9 @@ const BookingDetailModal = ({ booking, onClose, onEdit }: BookingDetailModalProp
             </div>
             <div className="text-right">
               <p className="text-xs text-slate-500 uppercase font-bold tracking-wider mb-1">{d.status}</p>
-              <span className={`px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest ${booking.status === 'confirmed' ? 'bg-green-100 text-green-700' :
-                booking.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
-                  'bg-red-100 text-red-700'
+              <span className={`px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest ${booking.status === 'confirmed' ? 'bg-success-100 text-success-700' :
+                booking.status === 'pending' ? 'bg-warning-100 text-warning-700' :
+                  'bg-danger-100 text-danger-700'
                 }`}>
                 {booking.status === 'confirmed' ? strings.bookings.statusConfirmed :
                   booking.status === 'pending' ? strings.bookings.statusPending :
@@ -115,7 +115,7 @@ const BookingDetailModal = ({ booking, onClose, onEdit }: BookingDetailModalProp
                 </div>
                 <div className="text-right">
                   <p className="text-lg font-bold text-slate-900 flex items-center justify-end gap-1">
-                    <Baby size={16} className="text-orange-500" />
+                    <Baby size={16} className="text-lof-600" />
                     {booking.children}
                   </p>
                   <p className="text-xs text-slate-500 font-medium">{d.children}</p>
