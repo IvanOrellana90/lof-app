@@ -181,6 +181,13 @@ export const strings = {
     expected: "Por cobrar",
     collected: "Cobrado",
     toConfirm: "Por confirmar",
+    collectedOf: (total: string) => `de ${total}`,
+    groups: {
+      reported: "Por confirmar",
+      overdue: "Vencidas",
+      pending: "Pendientes",
+      paid: "Pagadas"
+    },
     collectionsEmpty: "No hay cuotas para este mes",
     collectionsEmptyDesc: "Usa «Actualizar cuotas» para generarlas.",
     refresh: "Actualizar cuotas",

@@ -181,6 +181,13 @@ export const strings = {
     expected: "To collect",
     collected: "Collected",
     toConfirm: "To confirm",
+    collectedOf: (total: string) => `of ${total}`,
+    groups: {
+      reported: "To confirm",
+      overdue: "Overdue",
+      pending: "Pending",
+      paid: "Paid"
+    },
     collectionsEmpty: "No shares for this month",
     collectionsEmptyDesc: "Use “Refresh shares” to generate them.",
     refresh: "Refresh shares",
