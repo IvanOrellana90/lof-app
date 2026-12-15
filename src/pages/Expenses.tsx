@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useSearchParams, Link } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
-import { Plus, Tag, Receipt, Home, DollarSign, Wallet, ChevronRight, Download } from 'lucide-react';
+import { Plus, Tag, Home, DollarSign, Wallet, ChevronRight, Download, RefreshCw, Zap } from 'lucide-react';
 
 import { useLanguage } from '../context/LanguageContext';
 import { usePropertyContext } from '../context/PropertyContext';
@@ -16,18 +16,20 @@ import { getBookings, type Booking } from '../services/bookingService';
 import { getAllUsers, type UserData } from '../services/userService';
 import { getPropertyById } from '../services/propertyService';
 import { isExpenseActiveInMonth, bookingTouchesMonth } from '../lib/billing';
-import { currentPeriod, formatCLP, formatMonthName, formatPeriod } from '../lib/format';
+import { currentPeriod, formatCLP, formatPeriod } from '../lib/format';
 import { useConfirmation } from '../hooks/useConfirmation';
 
 import BookingDetailModal from '../components/BookingDetailModal';
 import MonthSwitcher from '../components/ui/MonthSwitcher';
 import StatCard from '../components/ui/StatCard';
+import SegmentedTabs from '../components/ui/SegmentedTabs';
 import ExpenseList from '../features/expenses/ExpenseList';
 import ExpenseFormSheet, { type NewExpense } from '../features/expenses/ExpenseFormSheet';
 import TagsSheet, { type NewTag } from '../features/expenses/TagsSheet';
 import MemberShareSheet, { type ShareDraft } from '../features/expenses/MemberShareSheet';
 import TagSummary from '../features/expenses/TagSummary';
 import MemberBills, { type MemberBill } from '../features/expenses/MemberBills';
+import RentalRates from '../features/expenses/RentalRates';
 
 const sum = (values: number[]) => values.reduce((total, v) => total + v, 0);
 
@@ -45,6 +47,7 @@ const Expenses = () => {
   const isAdmin = !!propertyCtx?.isAdmin;
   const adminLoading = propertyCtx?.loading ?? true;
   const { ask, modal } = useConfirmation();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // ── Datos ──
   const [expenses, setExpenses] = useState<SharedExpense[]>([]);
@@ -143,7 +146,19 @@ const Expenses = () => {
   const totalShared = sum(Object.values(sharedByEmail));
   const totalRentals = sum(bills.map(b => b.rentalAmount));
   const confirmedStays = sum(bills.map(b => b.bookings.length));
-  const monthName = formatMonthName(period, language);
+
+  // Costo fijo = se cobra cada mes; imprevisto = una sola vez. Es la misma "frecuencia" de siempre
+  // (mensual / única), solo que con nombres que se entienden.
+  const fixedExpenses = monthExpenses.filter(exp => exp.frequency !== 'one-time');
+  const unexpectedExpenses = monthExpenses.filter(exp => exp.frequency === 'one-time');
+  const totalFixed = sum(fixedExpenses.map(exp => exp.amount));
+  const totalUnexpected = sum(unexpectedExpenses.map(exp => exp.amount));
+
+  // Un miembro solo ve los costos; el admin tiene Resumen, Costos y Cuotas/arriendos (en la URL).
+  type Tab = 'summary' | 'costs' | 'fees';
+  const urlTab = searchParams.get('tab');
+  const tab: Tab = !isAdmin ? 'costs' : urlTab === 'costs' || urlTab === 'fees' ? urlTab : 'summary';
+  const selectTab = (next: Tab) => setSearchParams(next === 'summary' ? {} : { tab: next }, { replace: true });
 
   // ── Tags ──
   const handleCreateTag = async (tag: NewTag): Promise<boolean> => {
@@ -306,32 +321,63 @@ const Expenses = () => {
     return <div className="p-8 text-center text-slate-500">{strings.common.loading}</div>;
   }
 
+  const exportButton = isAdmin && tab === 'summary' ? (
+    <button
+      type="button"
+      onClick={handleExport}
+      title={strings.bookings.btnExport}
+      className="flex items-center gap-1.5 px-3 py-2 bg-success-50 text-success-700 hover:bg-success-100 rounded-lg text-xs font-bold transition-colors border border-success-200"
+    >
+      <Download size={14} />
+      <span className="hidden sm:inline">{strings.bookings.btnExport}</span>
+    </button>
+  ) : undefined;
+
+  const costLists = (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+      <ExpenseList
+        variant="fixed"
+        title={e.fixedTitle}
+        hint={e.fixedHint}
+        emptyText={e.noFixed}
+        expenses={fixedExpenses}
+        total={totalFixed}
+        canDelete={isAdmin}
+        deleteLabel={e.deleteExpenseHint}
+        onDelete={handleDeleteExpense}
+      />
+      <ExpenseList
+        variant="unexpected"
+        title={e.unexpectedTitle}
+        hint={e.unexpectedHint}
+        emptyText={e.noUnexpected}
+        expenses={unexpectedExpenses}
+        total={totalUnexpected}
+        canDelete={isAdmin}
+        deleteLabel={e.deleteExpenseHint}
+        onDelete={handleDeleteExpense}
+      />
+    </div>
+  );
+
   return (
     <div className="px-4 py-6 md:py-8 pb-24">
       {/* Encabezado */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-slate-900">{isAdmin ? e.title : strings.nav.houseExpenses}</h1>
+          <h1 className="text-2xl md:text-3xl text-slate-900">{isAdmin ? e.title : strings.nav.houseExpenses}</h1>
           <p className="text-slate-600 mt-1">{e.subtitle}</p>
         </div>
 
+        {/* En móvil el alta es el botón flotante de abajo. */}
         {isAdmin && (
-          <div className="flex gap-3 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setShowTags(true)}
-              className="flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 font-semibold text-sm transition-all shadow-sm"
-            >
-              <Tag size={16} className="text-lof-600" /> {e.manageTags}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowExpenseForm(true)}
-              className="flex items-center gap-2 px-5 py-2.5 bg-lof-600 text-white rounded-xl hover:bg-lof-700 font-bold text-sm transition-all shadow-lg shadow-lof-500/30"
-            >
-              <Plus size={16} /> {e.newExpense}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowExpenseForm(true)}
+            className="hidden md:flex items-center gap-2 px-5 py-2.5 bg-lof-600 text-white rounded-xl hover:bg-lof-700 font-bold text-sm transition-colors"
+          >
+            <Plus size={16} /> {e.newExpense}
+          </button>
         )}
       </div>
 
@@ -361,80 +407,80 @@ const Expenses = () => {
         </button>
       )}
 
-      <div className="mb-6">
-        <MonthSwitcher
-          period={period}
-          onChange={setPeriod}
-          caption={e.labels.periodSelected}
-          trailing={
-            isAdmin ? (
-              <button
-                type="button"
-                onClick={handleExport}
-                title={strings.bookings.btnExport}
-                className="flex items-center gap-1.5 px-3 py-2 bg-success-50 text-success-700 hover:bg-success-100 rounded-lg text-xs font-bold transition-colors border border-success-200"
-              >
-                <Download size={14} />
-                <span className="hidden sm:inline">{strings.bookings.btnExport}</span>
-              </button>
-            ) : undefined
-          }
-        />
+      <div className="mb-4">
+        <MonthSwitcher period={period} onChange={setPeriod} caption={e.labels.periodSelected} trailing={exportButton} />
       </div>
 
-      {/* Cifras. Arriendos y total agregan estadías de TODOS: solo admins. */}
-      <div className={`grid grid-cols-1 ${isAdmin ? 'md:grid-cols-3' : ''} gap-4 mb-6`}>
-        <StatCard
-          label={e.commonExpenses}
-          value={formatCLP(totalExpenses)}
-          tone="info"
-          icon={<Receipt size={18} />}
-          hint={e.labels.recurring}
+      {isAdmin && (
+        <SegmentedTabs
+          className="mb-6"
+          value={tab}
+          onChange={selectTab}
+          tabs={[
+            { id: 'summary', label: e.tabSummary },
+            { id: 'costs', label: e.tabCosts },
+            { id: 'fees', label: e.tabFees },
+          ]}
         />
-        {isAdmin && (
-          <>
+      )}
+
+      {/* Resumen: cuánto hay que cobrar este mes y a quién (solo admins) */}
+      {isAdmin && tab === 'summary' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard
-              label={e.rentalsOf(monthName)}
+              label={e.statMonthTotal}
+              value={formatCLP(totalShared + totalRentals)}
+              tone="info"
+              icon={<DollarSign size={18} />}
+              hint={e.labels.expensesAndRentals}
+            />
+            <StatCard label={e.statFixed} value={formatCLP(totalFixed)} icon={<RefreshCw size={18} />} hint={e.fixedHint} />
+            <StatCard label={e.statUnexpected} value={formatCLP(totalUnexpected)} tone="warning" icon={<Zap size={18} />} hint={e.unexpectedHint} />
+            <StatCard
+              label={e.statRentals}
               value={formatCLP(totalRentals)}
               icon={<Home size={18} />}
               hint={`${confirmedStays} ${e.labels.confirmedReservations}`}
             />
-            <StatCard
-              label={e.monthTotal}
-              value={formatCLP(totalShared + totalRentals)}
-              icon={<DollarSign size={18} />}
-              hint={e.labels.expensesAndRentals}
-            />
-          </>
-        )}
-      </div>
-
-      {/* Contenido principal */}
-      <div className={`grid grid-cols-1 ${isAdmin ? 'xl:grid-cols-5' : ''} gap-6`}>
-        <div className={`${isAdmin ? 'xl:col-span-2' : ''} space-y-6`}>
-          <ExpenseList
-            expenses={monthExpenses}
-            total={totalExpenses}
-            canDelete={isAdmin}
-            onDelete={handleDeleteExpense}
-          />
-          {isAdmin && (
-            <TagSummary tags={tags} shares={shares} allowedEmails={allowedEmails} totalExpenses={totalExpenses} />
-          )}
-        </div>
-
-        {isAdmin && (
-          <div className="xl:col-span-3">
-            <MemberBills
-              bills={bills}
-              monthLabel={formatPeriod(period, language)}
-              total={totalShared + totalRentals}
-              onEdit={openEditShare}
-              onOpenBooking={setSelectedBooking}
-            />
           </div>
-        )}
-      </div>
+
+          <MemberBills
+            bills={bills}
+            monthLabel={formatPeriod(period, language)}
+            total={totalShared + totalRentals}
+            onEdit={openEditShare}
+            onOpenBooking={setSelectedBooking}
+          />
+        </div>
+      )}
+
+      {/* Costos del mes: fijos e imprevistos (los ven todos) */}
+      {tab === 'costs' && costLists}
+
+      {/* Cuotas por porcentaje y valores de arriendo (solo admins) */}
+      {isAdmin && tab === 'fees' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 className="font-bold text-lg text-slate-900">{e.feesTitle}</h2>
+              <p className="text-sm text-slate-500">{e.feesHint}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowTags(true)}
+              className="flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 font-semibold text-sm transition-colors self-start"
+            >
+              <Tag size={16} className="text-lof-600" /> {e.manageTags}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            <TagSummary tags={tags} shares={shares} allowedEmails={allowedEmails} totalExpenses={totalExpenses} />
+            <RentalRates settingsPath={`/property/${propertyId}/settings`} canEdit={isAdmin} />
+          </div>
+        </div>
+      )}
 
       {/* Hojas y modales: solo existen mientras están abiertos (su estado siempre parte limpio) */}
       {showTags && (
@@ -454,8 +500,7 @@ const Expenses = () => {
         />
       )}
 
-      {/* Sin `onEdit`: aquí la reserva no es editable (antes se pasaba una función vacía y el
-          modal mostraba un botón "Editar" que no hacía nada). */}
+      {/* Sin `onEdit`: aquí la reserva no es editable. */}
       {selectedBooking && <BookingDetailModal booking={selectedBooking} onClose={() => setSelectedBooking(null)} />}
 
       {modal}

@@ -38,8 +38,8 @@ const ExpenseFormSheet = ({ onClose, onSubmit }: ExpenseFormSheetProps) => {
   };
 
   const options: { value: NewExpense['frequency']; title: string; hint: string }[] = [
-    { value: 'monthly', title: e.frequencies.monthly, hint: e.frequencyHints.monthly },
-    { value: 'one-time', title: e.frequencies.oneTime, hint: e.frequencyHints.oneTime },
+    { value: 'monthly', title: e.kinds.fixed.title, hint: e.kinds.fixed.hint },
+    { value: 'one-time', title: e.kinds.unexpected.title, hint: e.kinds.unexpected.hint },
   ];
 
   return (
@@ -87,8 +87,8 @@ const ExpenseFormSheet = ({ onClose, onSubmit }: ExpenseFormSheetProps) => {
         </div>
 
         <div>
-          <p className="block text-sm font-medium text-slate-700 mb-2">{strings.common.frequency}</p>
-          <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label={strings.common.frequency}>
+          <p className="block text-sm font-medium text-slate-700 mb-2">{e.kindLabel}</p>
+          <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label={e.kindLabel}>
             {options.map(option => {
               const active = form.frequency === option.value;
               return (
